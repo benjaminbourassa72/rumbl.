@@ -90,7 +90,7 @@ input[type=number],input[type=text],select.f{border:1.5px solid var(--line);back
 .crit.editing{background:var(--blue2);border-radius:10px;padding-inline:8px}
 h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:16px 0 4px}
 .note{font-size:13px;color:var(--mute)}
-.reqs{display:grid;gap:8px}.reqrow{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--blue2);padding-top:8px}.count .ic{margin-left:8px}
+.reqs{display:grid;gap:8px}.tokbox summary{cursor:pointer;font-weight:600}.tokbox ol{padding-left:18px;margin:8px 0}.reqrow{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--blue2);padding-top:8px}.count .ic{margin-left:8px}
 .hidnote{display:flex;gap:12px;align-items:center;justify-content:space-between;border:1px dashed var(--mute);border-radius:12px;padding:10px 12px;margin:0 0 12px}.hidnote .btn{flex:none}
 .b.hidm{background:transparent;border:1px dashed var(--mute);color:var(--mute)}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px) scale(.96);background:#111;color:#fff;border-radius:14px;padding:10px 12px 10px 16px;font-size:15px;opacity:0;transition:opacity .2s,transform .35s cubic-bezier(.34,1.56,.64,1);pointer-events:none;z-index:30;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px #0004}
@@ -346,7 +346,12 @@ function reqSection(){
   <div class="row"><label>Make<input type="text" id="rqMake" value="${esc(P.make||'')}" placeholder="e.g. Nissan"></label><label>Model<input type="text" id="rqModel" value="${esc(P.model||'')}" placeholder="e.g. Pao"></label></div>
   <div class="row"><label>Years<input type="text" id="rqYears" placeholder="e.g. 1989–1991 (optional)"></label><label>Notes<input type="text" id="rqNote" placeholder="trim, why, anything (optional)"></label></div>
   <div class="opts"><button class="btn pri" data-act="reqsend">Send request</button></div>
-  <p class="note" style="margin:0">Sending opens GitHub with your request filled in. Tap “Create” there (sign in to GitHub once in Safari).</p>${rows?`<div class="reqs">${rows}</div>`:''}</section>`;
+  ${LS.get('ghtok','')?`<p class="note" style="margin:0">Connected to GitHub, so requests send straight from here. <button class="ic" data-act="tokdel">Disconnect</button></p>`
+   :`<p class="note" style="margin:0">Right now, sending opens GitHub and you tap “Create”. To send in one tap instead, connect GitHub once:</p>
+   <details class="tokbox"><summary>Connect GitHub (one time)</summary><ol class="note"><li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Make a fine-grained token</a>. Name it “rumbl”.</li><li>Repository access: <b>Only select repositories</b> → <b>rumbl.</b></li><li>Permissions → Repository → <b>Issues: Read and write</b>. Nothing else.</li><li>Generate, copy it, and paste it here.</li></ol>
+   <div class="row"><label>Token<input type="password" id="tokIn" autocomplete="off" placeholder="github_pat_…"></label></div><div class="opts"><button class="btn" data-act="toksave">Save on this device</button></div>
+   <p class="note" style="margin:0">It stays on this device only. It isn’t included in “Copy my data”, and it can only create issues on rumbl.</p></details>`}
+  ${rows?`<div class="reqs">${rows}</div>`:''}</section>`;
 }
 /* preview sheet */
 const stars=n=>'<span class="stars" aria-label="'+n+' out of 5">'+'★'.repeat(n)+'☆'.repeat(5-n)+'</span>';
@@ -427,8 +432,15 @@ document.addEventListener('click',e=>{
     if(!model&&!make){toast('Add a make or model first');return}
     const title='Add: '+[make,model].filter(Boolean).join(' ')+(years?' ('+years+')':'');
     const body=['Make: '+make,'Model: '+model,'Years: '+(years||'any'),'Notes: '+(note||'none'),'Watchlist: '+(curList()?curList().name:''),'','Requested from the rumbl app. Claude adds this at the next refresh.'].join('\n');
-    window.open(REPO+'/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(body),'_blank','noopener');
-    LS.set('reqs',[...reqs(),{make,model,years,note,at:new Date().toISOString(),batch:(S.meta&&S.meta.batch||0)+1}]);S.reqPre=null;render();toast('Request ready. Tap Create on GitHub')}
+    const keep=()=>{LS.set('reqs',[...reqs(),{make,model,years,note,at:new Date().toISOString()}]);S.reqPre=null;render()};
+    const tok=LS.get('ghtok','');
+    if(!tok){window.open(REPO+'/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(body),'_blank','noopener');keep();toast('Request ready. Tap Create on GitHub');return}
+    t.disabled=true;t.textContent='Sending…';
+    fetch('https://api.github.com/repos/benjaminbourassa72/rumbl./issues',{method:'POST',headers:{'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json'},body:JSON.stringify({title,body})})
+      .then(r=>{if(!r.ok)throw r.status;keep();toast('Sent. Claude adds it at the next refresh')})
+      .catch(s=>{t.disabled=false;t.textContent='Send request';toast(s===401||s===403||s===404?'GitHub said no. Check the token’s Issues permission':'Couldn’t reach GitHub. Try again')})}
+  else if(a==='toksave'){const v=($('#tokIn').value||'').trim();if(!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(v)){toast('That doesn’t look like a GitHub token');return}LS.set('ghtok',v);render();toast('GitHub connected')}
+  else if(a==='tokdel'){try{localStorage.removeItem('rumbl-ghtok')}catch(_){}render();toast('Disconnected')}
   else if(a==='reqdel'){const R=reqs(),i=+t.dataset.i,prev=R.slice();R.splice(i,1);LS.set('reqs',R);render();toast('Removed',()=>{LS.set('reqs',prev);render()})}
   else if(a==='reveal'){REVEAL=t.dataset.v==='1';S.limit=PAGE;render();window.scrollTo(0,0)}
   else if(a==='skipgen'||a==='unskip'){const list=curList(),gid=t.dataset.g,g=S.gens[gid];if(!list)return;const prev=list.skip||[],y=window.scrollY;
