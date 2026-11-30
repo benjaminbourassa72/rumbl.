@@ -666,7 +666,7 @@ g(id="delica", make="Mitsubishi", rx=r"delica", y=(1986,2007), tier="icon", body
   eng="2.5-2.8L turbo diesel", hp="≈100-140 hp", z60="Slow", fuel="≈12 L/100 km",
   rel=3, relNote="Rust (if from coastal Japan), parts availability.", run="Medium", ins="Medium", check="Rust, import docs, diesel health.",
   forum="delicaclub.com", media=[], kq=["mitsubishi delica"], at=("mitsubishi","delica"))
-g(id="kei", make="Any", rx=r"acty|carry|hijet|sambar|minicab|kei|jimny|cappuccino|beat|az-?1", y=(1985,2011), tier="fun", body="truck",
+g(id="kei", make="Any", rx=r"acty|carry|hijet|sambar|minicab|kei|cappuccino|beat|az-?1", y=(1985,2011), tier="fun", body="truck",
   name="Kei cars & trucks (import)", code="660cc kei",
   why="Japan's tiny 660cc cars and trucks. They're light, slow, hilarious and practical, and an import favourite in Canada.",
   rare="Import-only.", spot="4x4 kei trucks, Suzuki Jimny, Cappuccino/Beat roadsters.",
@@ -1047,6 +1047,14 @@ q("samurai", "Suzuki", r"samurai|sj4|sidekick|vitara", (1986,1998), "fun", "suv"
   "Rust-free Samurais are rare.", "Samurai, Sidekick Sport.",
   "1.3-1.6L I4", "63-120 hp", "Slow", "≈9 L/100 km", 4, "Rust; simple mechanicals.", "Low", "Low", "Rust, frame.", "zuksonly.com",
   ["suzuki samurai","suzuki sidekick"], ("suzuki","samurai"))
+q("jimny", "Suzuki", r"jimny|jb23|jb43|ja11|ja12|ja22", (1990,2011), "gem", "suv", "Suzuki Jimny (JDM import)", "JA / JB23 / JB43",
+  "A tiny, body-on-frame 4x4 with a real transfer case and solid axles. It's a mountain goat off-road, cheap to run, and nothing else in Canada looks like it. Never sold here new, so every one is an import.",
+  "Rare. Only imports under Canada's 15-year rule, so expect a handful in Ontario at a time, usually from import dealers.",
+  "JB23 (kei turbo) or JB43 (1.3L, more usable on highways). Check whether it's right-hand drive and if the importer did the Canadian inspection.",
+  "658cc turbo 3-cyl (JB23) or 1.3L 4-cyl (JB43)", "≈63–85 hp", "≈15+ s", "≈7–8 L/100 km", 4,
+  "Simple and tough. Rust (frame, floors, body mounts) is the big killer. Parts come from import specialists or Japan, so expect waits.",
+  "Low", "Varies. Some insurers charge more for (or won't cover) right-hand-drive imports, so get a quote first.",
+  "Frame and floor rust, import paperwork (RIV/inspection), RHD, turbo health on JB23, highway comfort.", "jimnyforum.com", ["suzuki jimny"], ("suzuki","jimny"))
 q("genesis-coupe", "Hyundai", r"genesis ?coupe|genesis", (2010,2016), "fun", "coupe", "Hyundai Genesis Coupe 3.8", "BK",
   "A rear-drive V6 coupe with a 6-speed. A lot of performance for little money.",
   "Clean 3.8 Track manuals.", "3.8 Track, 6-speed manual.",
