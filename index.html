@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>rumbl</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a gearhead's garage notebook — practical, quick, a little loud where it matters.
+   IDEA: an Ontario licence plate + classifieds sheet + a buyer's-guide page for every generation.
+   PICTURE: the live listing feed; each car opens into a full in-app preview with photos and a generation card.
+   COLOUR and TYPE: plate blue dominant, white ground, sharp yellow for "Manual"/"Hidden gem"; Barlow Condensed titles, Barlow body.
+   LAYOUT: phone-first single column, sticky plate header, full-screen preview sheet. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f8,#0f1320);--card:light-dark(#fff,#181d2e);--ink:light-dark(#111522,#eef0f6);--mute:light-dark(#5b6275,#9aa1b5);--line:light-dark(#e1e4ec,#2a3047);--blue:#1f3f99;--link:light-dark(#1f3f99,#8fa6ef);--blue2:light-dark(#e6ebf8,#22305e);--yel:#f5c400;--red:#c8312b;--grn:#1a9b55}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+body.lock{overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--link)}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(4vw,12px)}
+header{position:sticky;top:0;z-index:5;background:var(--blue);color:#fff;box-shadow:0 2px 0 #0002}
+.top{display:flex;align-items:center;gap:12px;padding-top:12px}
+h1{font:700 34px/1 "Barlow Condensed",sans-serif;margin:0;letter-spacing:.5px;text-transform:lowercase}h1 .dot{color:var(--yel)}
+.status{margin-left:auto;font-size:13px;opacity:.85;text-align:right}
+.refresh{background:var(--yel);color:#111;border:0;border-radius:10px;padding:10px 14px;font-weight:600;min-height:44px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 10px;scrollbar-width:none}
+.chip{flex:none;border:1.5px solid #ffffff66;background:transparent;color:#fff;border-radius:999px;padding:8px 14px;min-height:40px;font-weight:600;white-space:nowrap}
+.chip[aria-pressed=true]{background:#fff;color:var(--blue);border-color:#fff}
+.chip small{opacity:.7;margin-left:4px}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #ffffff33}
+.tab{background:none;border:0;color:#fffc;padding:12px 4px;min-height:46px;font:600 19px/1 "Barlow Condensed",sans-serif;border-bottom:4px solid transparent}
+.tab[aria-selected=true]{color:#fff;border-bottom-color:var(--yel)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 0 4px}
+.count{font-weight:600}
+.btn{border:1.5px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px;min-height:44px;font-weight:600;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.warn{color:var(--red)}
+.filters{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:10px;margin-top:14px}
+.frow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.frow label{font-size:12px;color:var(--mute)}
+.frow select{min-height:42px;padding:6px 8px}
+.scrollrow{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;align-items:center}
+.lab{font-size:12px;color:var(--mute);font-weight:600;flex:none}
+.feed{display:grid;gap:12px;padding:8px 0 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid;grid-template-columns:220px minmax(0,1fr);cursor:pointer;text-align:left}
+.pic{background:var(--blue2);position:relative;aspect-ratio:4/3;align-self:start;overflow:hidden}
+.pic .th{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pic .src{z-index:1;position:absolute;left:8px;bottom:8px;font-size:12px;font-weight:600;background:var(--card);color:var(--ink);border-radius:6px;padding:1px 7px}
+.pic .cnt{z-index:1;position:absolute;right:8px;bottom:8px;font-size:12px;font-weight:600;background:#000a;color:#fff;border-radius:6px;padding:1px 7px}
+.body{padding:12px 14px;display:grid;gap:4px;align-content:start}
+.ttl{font:700 21px/1.1 "Barlow Condensed",sans-serif;margin:0}
+.price{font:700 22px/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.price small{font:500 13px Barlow,sans-serif;color:var(--mute)}
+.meta{color:var(--mute);font-size:14px}
+.badges{display:flex;flex-wrap:wrap;gap:6px}
+.b{font-size:12px;font-weight:600;border-radius:6px;padding:2px 7px;background:var(--blue2);white-space:nowrap}
+.b.man,.b.gem{background:var(--yel);color:#111}.b.new,.b.stock{background:var(--grn);color:#fff}.b.bad,.b.mod{background:var(--red);color:#fff}
+.genp{font-size:13px;font-weight:600;color:var(--link)}
+.why{font-size:14px;border-left:3px solid var(--yel);padding-left:8px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.ic{border:1.5px solid var(--line);background:none;border-radius:9px;padding:0 10px;min-height:40px;font-size:14px}
+.ic[aria-pressed=true]{background:var(--yel);border-color:var(--yel);color:#111}
+.empty{text-align:center;color:var(--mute);padding:40px 12px;border:2px dashed var(--line);border-radius:14px}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:14px;margin:8px 0}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+input[type=number],input[type=text],select.f{border:1.5px solid var(--line);background:var(--bg);border-radius:9px;padding:9px 10px;font-size:16px;min-height:44px;width:100%}
+.opts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.opt{flex:none;border:1.5px solid var(--line);background:none;border-radius:999px;padding:6px 12px;min-height:40px;font-size:14px;font-weight:600}
+.opt[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.crit{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.crit b{font-family:"Barlow Condensed",sans-serif;font-size:19px}
+.crit span{color:var(--mute);font-size:14px}
+.cbtns{margin-left:auto;display:flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+.crit{cursor:pointer}.crit:hover b,.crit.open b{color:var(--link)}.cnt2{font-weight:600;color:var(--link)!important;white-space:nowrap}
+.search{display:flex;align-items:center;gap:8px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:0 6px 0 12px;margin-top:14px;font-weight:400;transition:border-color .18s,box-shadow .18s}
+.search:focus-within{border-color:var(--link);box-shadow:0 0 0 3px #1f3f9922}
+.search span{color:var(--mute);font-size:20px}
+.search input{flex:1;border:0;background:none;outline:0;font-size:16px;min-height:46px;padding:0}
+.search .ic{border:0;font-size:20px}
+#sbar[hidden]{display:none}
+.totop{position:fixed;right:max(16px,calc(50vw - 380px + 16px));bottom:22px;z-index:15;width:48px;height:48px;border-radius:999px;border:0;background:var(--blue);color:#fff;font-size:22px;font-weight:700;box-shadow:0 6px 18px #0003;opacity:0;transform:translateY(14px);pointer-events:none;transition:opacity .2s,transform .25s ease-out}
+.totop.on{opacity:1;transform:none;pointer-events:auto}.totop:active{transform:scale(.95)}
+.feed.sub{padding:8px 0 14px;border-bottom:1px solid var(--line)}
+.ic[disabled]{opacity:.45;cursor:default}
+.crit.editing{background:var(--blue2);border-radius:10px;padding-inline:8px}
+h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:16px 0 4px}
+.note{font-size:13px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px) scale(.96);background:#111;color:#fff;border-radius:14px;padding:10px 12px 10px 16px;font-size:15px;opacity:0;transition:opacity .2s,transform .35s cubic-bezier(.34,1.56,.64,1);pointer-events:none;z-index:30;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px #0004}
+.toast.on{opacity:1;transform:translate(-50%,0) scale(1);pointer-events:auto}
+.toast button{background:var(--yel);color:#111;border:0;border-radius:9px;padding:6px 12px;font-weight:700;min-height:36px}
+/* tactile controls */
+button,.card,.crit{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.btn,.ic,.opt,.chip,.tab,.refresh,.x,.gnav,.toast button{transition:transform .22s cubic-bezier(.34,1.56,.64,1),background-color .18s,color .18s,border-color .18s,box-shadow .18s}
+.btn:active,.ic:active,.opt:active,.chip:active,.refresh:active,.x:active,.gnav:active,.toast button:active{transform:scale(.96)}
+.btn.pri{box-shadow:0 3px 0 #0f2566}.btn.pri:active{box-shadow:0 1px 0 #0f2566;transform:translateY(2px)}
+.refresh{box-shadow:0 3px 0 #b08c00}.refresh:active{box-shadow:0 1px 0 #b08c00;transform:translateY(2px)}
+.opt[aria-pressed=true]{box-shadow:0 2px 6px #1f3f9955}
+.ic[aria-pressed=true]{box-shadow:0 2px 6px #f5c40066}
+.card{transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .2s,border-color .2s}
+.card:active{transform:scale(.99)}
+.card.hov{box-shadow:0 6px 18px #0002;transform:translateY(-2px);border-color:var(--link)}
+.crit{transition:background-color .15s;border-radius:10px;padding-inline:6px}
+.crit:active{background:var(--blue2)}
+.just{animation:boing .35s ease-out}
+.just[data-act=star][aria-pressed=true]{animation:starpop .4s ease-out}
+.following{background:var(--grn)!important;border-color:var(--grn)!important;color:#fff!important;box-shadow:none!important}
+.feed.sub{animation:fade .18s ease-out}
+.ov{animation:rise .32s cubic-bezier(.2,.9,.3,1.1)}
+@keyframes boing{0%{transform:scale(.96)}55%{transform:scale(1.025)}100%{transform:scale(1)}}
+@keyframes pop{0%{transform:scale(0) rotate(-30deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes starpop{0%{transform:scale(.95)}40%{transform:scale(1.06) rotate(-2deg)}100%{transform:scale(1)}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{opacity:.4;transform:translateY(40px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+/* preview sheet */
+.ov{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.ovh{position:sticky;top:0;z-index:2;background:var(--blue);color:#fff;display:flex;align-items:center;gap:10px;padding:8px max(4vw,12px)}
+.ovh b{font:700 20px/1.1 "Barlow Condensed",sans-serif;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.x{background:#fff2;border:0;color:#fff;border-radius:10px;min-width:44px;min-height:44px;font-size:22px}
+.gal{position:relative;background:#000;max-width:760px;margin:0 auto}
+.slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;aspect-ratio:4/3;width:min(100%,calc(62vh * 4 / 3));margin:0 auto}
+.slide{flex:0 0 100%;scroll-snap-align:center;background:#000;display:grid;place-items:center}.slide img{width:100%;height:100%;object-fit:contain}
+.gnav{position:absolute;top:50%;transform:translateY(-50%);background:#000a;color:#fff;border:0;border-radius:999px;width:44px;height:44px;font-size:22px}
+.gnav.p{left:8px}.gnav.n{right:8px}
+.gcount{position:absolute;right:10px;bottom:10px;background:#000a;color:#fff;font-size:13px;border-radius:6px;padding:2px 8px}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0;display:grid;gap:8px}
+.sec h3{font:700 20px/1.1 "Barlow Condensed",sans-serif;margin:0}
+.kv{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:6px 12px;font-size:15px}
+.kv dt{color:var(--mute)}.kv dd{margin:0}
+.stars{color:#d9a400;letter-spacing:1px}
+.desc{white-space:pre-line;font-size:15px;max-height:none}
+.desc.clip{max-height:14em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent)}
+.links{display:grid;gap:6px}
+.links a{display:flex;gap:8px;align-items:center;min-height:40px;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:15px}
+.links a span{color:var(--mute);font-size:12px;margin-left:auto;white-space:nowrap}
+.bigprice{font:700 30px/1 "Barlow Condensed",sans-serif}
+
+@media(max-width:560px){.card{grid-template-columns:minmax(0,1fr)}.pic{aspect-ratio:4/3}.status{display:none}.row{grid-template-columns:minmax(0,1fr)}.frow{grid-template-columns:repeat(2,minmax(0,1fr))}.kv{grid-template-columns:7.5em minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top"><h1>rumbl<span class="dot">.</span></h1><div class="status" id="status">Loading…</div><button class="refresh" id="refreshBtn">Refresh</button></div>
+    <div class="chips" id="chips" role="toolbar" aria-label="Watchlists"></div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="following">Following</button>
+      <button class="tab" role="tab" data-tab="explore">Explore</button>
+      <button class="tab" role="tab" data-tab="lists">Watchlists</button>
+    </div>
+  </div>
+</header>
+<div class="wrap" id="sbar"><label class="search"><span aria-hidden="true">⌕</span><input type="search" id="q" placeholder="Search a car, e.g. Supra, 4Runner, Type R" autocomplete="off" enterkeyhint="search" aria-label="Search listings"><button class="ic" id="qclear" aria-label="Clear search" hidden>×</button></label></div>
+<main class="wrap" id="main"><div class="empty">Loading your garage…</div></main>
+<div id="ov"></div>
+<button class="totop" id="totop" aria-label="Back to top">↑</button>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lc=s=>String(s??'').toLowerCase().trim();
+const nrm=x=>lc(x).replace(/[^a-z0-9]/g,'');
+const USD=1.38,PAGE=20;
+const DIST=[{k:'gta',l:'Near GTA',max:150},{k:'on',l:'Ontario / Quebec',max:550},{k:'trip',l:'Road trip (to Boston / NYC)',max:1000},{k:'any',l:'Anywhere',max:1e9}];
+const BODIES=['sports','coupe','convertible','sedan','wagon','hatch','suv','truck','van'];
+const PRICES=[5000,7500,10000,15000,20000,25000,30000,40000,50000,75000,100000];
+const KMS=[50000,100000,150000,200000,250000,300000,400000];
+const DEF={maxPrice:null,maxKm:null,dist:'any',manual:false,bodies:[],clean:false,auctions:true,newOnly:false,hideMod:false};
+const TIER={gem:'Hidden gem',icon:'Icon',fun:'Fun pick'};
+const OPEN=new Set();let Q='';
+const POS={};const posKey=()=>S.tab+'|'+(S.cur||'');
+const S={lists:[],listings:[],gens:{},meta:null,cur:null,tab:'following',sort:'best',limit:PAGE,editIdx:null,items:[],confirmDel:false,loaded:false,ov:null};
+const SRC={file:[],db:[],state:{}};
+try{S.cur=localStorage.getItem('cf-cur');S.tab=localStorage.getItem('cf-tab')||'following'}catch(e){}
+const LS={get(k,d){try{const v=localStorage.getItem('rumbl-'+k);return v?JSON.parse(v):d}catch(_){return d}},set(k,v){try{localStorage.setItem('rumbl-'+k,JSON.stringify(v))}catch(_){toast('Couldn’t save on this device')}}};
+let db=true;
+const toastEl=$('#toast');let tt;
+let undoFn=null;
+function toast(m,undo){toastEl.textContent='';const sp=document.createElement('span');sp.textContent=m;toastEl.appendChild(sp);undoFn=undo||null;
+  if(undo){const b=document.createElement('button');b.textContent='Undo';b.addEventListener('click',()=>{const f=undoFn;undoFn=null;toastEl.classList.remove('on');if(f)f()});toastEl.appendChild(b)}
+  toastEl.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>{toastEl.classList.remove('on');undoFn=null},undo?4500:2200)}
+const buzz=()=>{try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}};
+let JUST=null;function markJust(){if(!JUST)return;const [a,k,v]=JUST;JUST=null;document.querySelectorAll('[data-act="'+a+'"]').forEach(el=>{if(!k||el.dataset[k]===v){el.classList.remove('just');void el.offsetWidth;el.classList.add('just')}})}
+const okImg=u=>/^https:\/\/(media\.kijiji\.ca|prod\.pictures\.autoscout24\.net)\//.test(u||'');
+const sized=(u,big)=>u.includes('kijiji')?u.replace(/rule=kijijica-\d+-jpg/,'rule=kijijica-'+(big?'1600':'400')+'-jpg'):u.replace(/\/\d+x\d+\.(webp|jpg)$/,big?'/1280x960.webp':'/480x360.webp');
+const photos=l=>(Array.isArray(l.imgs)?l.imgs:[]).filter(okImg);
+
+const okUrl=u=>/^https:\/\//.test(u||'');
+const cad=l=>l.price==null?null:(l.currency==='USD'?l.price*USD:l.price);
+const money=n=>'$'+Math.round(n).toLocaleString('en-CA');
+function ago(iso){if(!iso)return'';const d=(Date.now()-new Date(iso))/864e5;if(isNaN(d))return'';if(d<1)return'today';if(d<45)return Math.round(d)+' d ago';return Math.round(d/30)+' mo ago'}
+const curList=()=>S.lists.find(l=>l.id===S.cur)||S.lists[0];
+const filt=l=>Object.assign({},DEF,(l&&l.filters)||{});
+const isNew=l=>!!(S.meta&&S.meta.batch&&S.meta.batch>(S.meta.baseline||0)&&l.batch===S.meta.batch);
+const isMod=l=>(l.flags||[]).includes('Modified');
+function merge(){const m=new Map();for(const l of SRC.db)m.set(l.id,l);for(const l of SRC.file)if(l&&typeof l.id==='string')m.set(l.id,l);S.listings=[...m.values()].map(l=>Object.assign({},l,SRC.state[l.id]||{}))}
+
+/* matching */
+function critMatch(c,l){
+  if(c.gen){if(l.gen!==c.gen)return false;if(c.yFrom&&l.year<c.yFrom)return false;if(c.yTo&&l.year>c.yTo)return false;if(c.manual&&lc(l.trans)!=='manual')return false;return true}
+  const mk=nrm(c.make),md=nrm(c.model),lm=nrm(l.model),hay=lm+' '+nrm(l.title);
+  if(mk&&mk!=='any'&&mk!==nrm(l.make))return false;
+  if(md&&md!=='any'&&!(hay.includes(md)||(lm.length>2&&md.includes(lm))))return false;
+  if(c.yFrom&&l.year<c.yFrom)return false;if(c.yTo&&l.year>c.yTo)return false;
+  if(c.body&&c.body!==l.body)return false;if(c.manual&&lc(l.trans)!=='manual')return false;
+  return true;
+}
+const matches=(l,list)=>(list.criteria||[]).some(c=>critMatch(c,l));
+function passes(l,f){
+  if(l.hidden)return false;const p=cad(l);
+  if(f.maxPrice&&p!=null&&p>f.maxPrice)return false;
+  if(f.maxKm&&l.km!=null&&l.km>f.maxKm)return false;
+  const d=DIST.find(x=>x.k===f.dist)||DIST[3];if(l.distKm!=null&&l.distKm>d.max)return false;
+  if(f.manual&&lc(l.trans)!=='manual')return false;
+  if(f.bodies.length&&!f.bodies.includes(l.body))return false;
+  if(f.clean&&/rebuilt|salvage|parts|project/.test(lc(l.titleStatus)))return false;
+  if(!f.auctions&&l.auction)return false;
+  if(f.newOnly&&!isNew(l))return false;
+  if(f.hideMod&&isMod(l))return false;
+  return true;
+}
+function rank(l){return (l.score??0)+(isMod(l)?-6:0)+((l.flags||[]).includes('Stock / clean')?2:0)}
+function sorted(a){
+  const k=S.sort,s=a.slice();
+  if(k==='price')s.sort((x,y)=>(cad(x)??1e12)-(cad(y)??1e12));
+  else if(k==='dist')s.sort((x,y)=>(x.distKm??1e9)-(y.distKm??1e9));
+  else if(k==='km')s.sort((x,y)=>(x.km??1e9)-(y.km??1e9));
+  else if(k==='star')s.sort((x,y)=>(y.starred?1:0)-(x.starred?1:0)||rank(y)-rank(x));
+  else if(k==='new')s.sort((x,y)=>String(y.posted||y.found||'').localeCompare(String(x.posted||x.found||'')));
+  else s.sort((x,y)=>rank(y)-rank(x));
+  return s;
+}
+const following=list=>S.listings.filter(l=>matches(l,list)&&passes(l,filt(list)));
+const skipped=(l,list)=>!!(l.gen&&(list.skip||[]).includes(l.gen));
+const explore=list=>S.listings.filter(l=>!matches(l,list)&&!skipped(l,list)&&passes(l,filt(list)));
+function genFor(c){if(c.gen)return S.gens[c.gen];const mk=nrm(c.make),md=lc(c.model);
+  return Object.values(S.gens).find(g=>(mk==='any'||nrm(g.make)===mk)&&(!md||new RegExp(g.rx,'i').test(md))&&(!c.yFrom||c.yFrom<=g.y[1])&&(!c.yTo||c.yTo>=g.y[0]))}
+
+/* cards */
+function priceTxt(l){if(l.price==null)return 'Price n/a';return l.currency==='USD'?`US${money(l.price)} <small>≈ ${money(cad(l))} CAD</small>`:money(l.price)}
+function badges(l){const g=S.gens[l.gen];return [isNew(l)?'<span class="b new">NEW</span>':'',g&&g.tier==='gem'?'<span class="b gem">Hidden gem</span>':'',lc(l.trans)==='manual'?'<span class="b man">Manual</span>':(l.trans?`<span class="b">${esc(l.trans)}</span>`:''),(l.flags||[]).includes('Stock / clean')?'<span class="b stock">Stock / clean</span>':'',isMod(l)?'<span class="b mod">Modified</span>':'',l.body?`<span class="b">${esc(l.body)}</span>`:'',l.auction?`<span class="b">Auction${l.auctionEnds?' · ends '+esc(l.auctionEnds):''}</span>`:'',/rebuilt|salvage|parts|project/.test(lc(l.titleStatus))?`<span class="b bad">${esc(l.titleStatus)}</span>`:''].join('')}
+function metaBits(l){return [l.km!=null?Math.round(l.km).toLocaleString('en-CA')+' km':null,[l.city,l.prov].filter(Boolean).join(', ')||null,l.distKm!=null?Math.round(l.distKm)+' km away':null].filter(Boolean)}
+function card(l,mode,list){
+  const g=S.gens[l.gen];
+  const p0=photos(l)[0],img=p0?`<img class="th" src="${esc(sized(p0,false))}" alt="" loading="lazy" decoding="async">`:'';
+  const why=g?g.why:l.why;
+  return `<article class="card" data-open="${esc(l.id)}" tabindex="0" role="button" aria-label="Preview ${esc(l.title)}"><div class="pic">${img}<span class="src">${esc(l.source||'')}</span>${photos(l).length>1?`<span class="cnt">${photos(l).length} photos</span>`:''}</div>
+  <div class="body"><h3 class="ttl">${esc(l.title||[l.year,l.make,l.model].join(' '))}</h3>
+  <div class="price">${priceTxt(l)}</div><div class="meta">${metaBits(l).map(esc).join(' · ')}</div><div class="badges">${badges(l)}</div>
+  ${g?`<div class="genp">${esc(g.name)} · ${esc(g.code)}</div>`:''}
+  ${mode==='explore'&&why?`<div class="why">${esc(why)}</div>`:''}
+  <div class="acts">${mode==='explore'&&g?((list.criteria||[]).some(c=>c.gen===g.id)?`<button class="btn pri following" data-act="addgen" data-g="${esc(g.id)}">✓ Following</button>`:`<button class="btn pri" data-act="addgen" data-g="${esc(g.id)}">+ Follow this generation</button>`):''}
+  <button class="ic" data-act="star" data-id="${esc(l.id)}" aria-pressed="${!!l.starred}">★ Save</button>
+  <button class="ic" data-act="hide" data-id="${esc(l.id)}">Hide</button>${mode==='explore'&&g?`<button class="ic" data-act="skipgen" data-g="${esc(g.id)}">Hide all ${esc(g.name)}</button>`:''}</div></div></article>`;
+}
+
+/* filters */
+function filterSheet(list){
+  const f=filt(list),opt=(arr,cur,fmt)=>`<option value="">Any</option>`+arr.map(v=>`<option value="${v}" ${v===cur?'selected':''}>${fmt(v)}</option>`).join('');
+  const nNew=S.listings.filter(isNew).length;
+  return `<section class="filters" aria-label="Filters for ${esc(list.name)}"><div class="frow">
+  <label>Max price<select class="f" data-f="maxPrice">${opt(PRICES,f.maxPrice,v=>'≤ '+money(v))}</select></label>
+  <label>Max km<select class="f" data-f="maxKm">${opt(KMS,f.maxKm,v=>'≤ '+(v/1000)+'k km')}</select></label>
+  <label>Distance<select class="f" data-f="dist">${DIST.map(d=>`<option value="${d.k}" ${d.k===f.dist?'selected':''}>${esc(d.l)}${d.max<1e9?' (≤'+d.max+' km)':''}</option>`).join('')}</select></label>
+  <label>Sort<select class="f" id="sort">${[['best','Best match (stock, rare first)'],['new','Newest'],['price','Price, low to high'],['dist','Closest'],['km','Lowest km'],['star','Saved first']].map(([k,t])=>`<option value="${k}" ${k===S.sort?'selected':''}>${t}</option>`).join('')}</select></label></div>
+  <div class="scrollrow"><span class="lab">Body</span>${BODIES.map(b=>`<button class="opt" data-act="body" data-v="${b}" aria-pressed="${f.bodies.includes(b)}">${b}</button>`).join('')}</div>
+  <div class="scrollrow"><button class="opt" data-act="tog" data-v="newOnly" aria-pressed="${!!f.newOnly}">New since last refresh${nNew?' ('+nNew+')':''}</button>
+  <button class="opt" data-act="tog" data-v="manual" aria-pressed="${!!f.manual}">Manual only</button>
+  <button class="opt" data-act="tog" data-v="hideMod" aria-pressed="${!!f.hideMod}">Hide modified</button>
+  <button class="opt" data-act="tog" data-v="clean" aria-pressed="${!!f.clean}">Hide projects / salvage</button>
+  <button class="opt" data-act="tog" data-v="auctions" aria-pressed="${!!f.auctions}">Include auctions</button>
+  <button class="opt" data-act="reset">Reset</button></div>
+  <div class="note">Saved to <b>${esc(list.name)}</b> only.</div></section>`;
+}
+
+function chipsHtml(){const list=curList();return S.lists.map(l=>`<button class="chip" data-act="pick" data-id="${esc(l.id)}" aria-pressed="${!!list&&l.id===list.id}">${esc(l.name)}<small>${following(l).length}</small></button>`).join('')+`<button class="chip" data-act="newlist">+ New</button>`}
+function render(){renderInner();watchMore();markJust()}
+function renderInner(){
+  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.tab===S.tab));
+  $('#sbar').hidden=S.tab==='lists';
+  const list=curList();$('#chips').innerHTML=chipsHtml();
+  const m=S.meta;$('#status').textContent=m&&m.lastRefresh?`Updated ${ago(m.lastRefresh)} · ${S.listings.length} listings`:(S.loaded?'Not refreshed yet':'Loading…');
+  const main=$('#main');
+  if(!db){main.innerHTML=`<div class="empty">${S.loaded?'Your saved data can’t be reached from this view. Open the app from Claude while signed in.':'Loading your garage…'}</div>`;return}
+  if(!list){main.innerHTML=`<div class="empty">No watchlists yet.<br><br><button class="btn pri" data-act="newlist">Create a watchlist</button></div>`;return}
+  if(S.tab==='lists'){main.innerHTML=listsView(list);return}
+  const qs=Q.trim().toLowerCase().split(/\s+/).filter(Boolean),qn=w=>w.replace(/[^a-z0-9]/g,'');
+  const hit=l=>{const g=S.gens[l.gen]||{};const h=nrm([l.title,l.make,l.model,l.trim,g.name,g.code,l.orig].join(' '));const whole=qn(Q.toLowerCase());return h.includes(whole)||(qs.length>1&&qs.every(w=>w.length>1&&h.includes(qn(w))))};
+  const items=sorted(qs.length?S.listings.filter(l=>passes(l,filt(list))&&hit(l)):(S.tab==='explore'?explore(list):following(list)));S.items=items;
+  main.innerHTML=`${filterSheet(list)}<div class="bar"><span class="count">${qs.length?items.length+' result'+(items.length===1?'':'s')+' for “'+esc(Q.trim())+'” across all listings':items.length+' '+(S.tab==='explore'?'suggestions':'matches')}</span></div>
+  ${S.tab==='explore'&&!qs.length?`<p class="note">Cars Claude thinks fit <b>${esc(list.name)}</b>, with rare, undervalued and clean stock cars ranked first. Tap any car to preview it.</p>`:''}
+  <div class="feed" id="feed">${items.length?items.slice(0,S.limit).map(l=>card(l,S.tab,list)).join('')+moreTail(items):`<div class="empty">${S.listings.length?'Nothing matches these filters. Try a wider distance or fewer filters.':'No listings yet. Tap Refresh to ask Claude for a scan.'}</div>`}</div>`;
+}
+const moreTail=items=>items.length>S.limit?'<div id="more" class="note" style="text-align:center;padding:16px">Loading more…</div>':`<div class="empty" style="padding:20px">That’s every car from the latest scan. Ask Claude to refresh for more.</div>`;
+const io=('IntersectionObserver' in window)?new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))more()},{rootMargin:'800px'}):null;
+function watchMore(){if(!io)return;io.disconnect();const m=document.getElementById('more');if(m)io.observe(m)}
+function more(){const m=document.getElementById('more'),list=curList();if(!m)return;
+  const next=S.items.slice(S.limit,S.limit+PAGE);S.limit+=PAGE;m.insertAdjacentHTML('beforebegin',next.map(l=>card(l,S.tab,list)).join(''));
+  if(S.limit>=S.items.length){m.insertAdjacentHTML('afterend',moreTail(S.items));m.remove()}watchMore()}
+
+/* watchlists tab */
+function listsView(list){
+  const E=S.editIdx!=null?(list.criteria||[])[S.editIdx]:null,v=k=>esc(E&&E[k]!=null?E[k]:'');
+  const crit=(list.criteria||[]).map((c,i)=>{const g=genFor(c);const name=c.gen&&g?g.name:[c.make&&c.make!=='Any'?c.make:'Any make',c.model||''].join(' ').trim();
+    const n=S.listings.filter(l=>critMatch(c,l)&&!l.hidden).length;
+    return `<div class="crit${i===S.editIdx?' editing':''}${OPEN.has(i)?' open':''}" data-act="showcrit" data-i="${i}" role="button" tabindex="0" aria-expanded="${OPEN.has(i)}"><div><b>${esc(name)}</b><br><span>${esc([c.yFrom||c.yTo?`${c.yFrom||'…'}–${c.yTo||'…'}`:'Any year',c.body||'',c.manual?'manual only':''].filter(Boolean).join(' · '))}</span> <span class="cnt2">${n} for sale</span></div>
+    <span class="cbtns">${g?`<button class="ic" data-act="geninfo" data-g="${esc(g.id)}">About</button>`:''}<button class="ic" data-act="editcrit" data-i="${i}">Edit</button></span></div>
+    ${OPEN.has(i)?`<div class="feed sub">${sorted(S.listings.filter(l=>critMatch(c,l)&&!l.hidden)).map(l=>card(l,'following',list)).join('')}</div>`:''}`}).join('');
+  return `<h2>${esc(list.name)}</h2><label>Watchlist name<input type="text" id="lname" value="${esc(list.name)}"></label>
+  <h2>Cars you’re following</h2>${crit||'<p class="note">No cars yet. Add one below, or tap “Follow this generation” on an Explore pick.</p>'}
+  <section class="sheet" id="critForm"><b>${E?'Edit '+esc(E.gen&&S.gens[E.gen]?S.gens[E.gen].name:[E.make,E.model].filter(Boolean).join(' ')):'Add a car'}</b>
+  ${E&&E.gen?'<p class="note" style="margin:0">This follows a generation. Narrow or widen the years below.</p>':`<div class="row"><label>Make<input type="text" id="cMake" value="${v('make')}" placeholder="e.g. Toyota, or Any"></label><label>Model<input type="text" id="cModel" value="${v('model')}" placeholder="e.g. Land Cruiser (blank = any)"></label></div>`}
+  <div class="row"><label>Year from<input type="number" id="cFrom" value="${v('yFrom')}" inputmode="numeric" placeholder="1990"></label><label>Year to<input type="number" id="cTo" value="${v('yTo')}" inputmode="numeric" placeholder="2007"></label></div>
+  ${E&&E.gen?'':`<div class="row"><label>Body type<select class="f" id="cBody"><option value="">Any</option>${BODIES.map(b=>`<option ${E&&E.body===b?'selected':''}>${b}</option>`).join('')}</select></label><label>Note<input type="text" id="cNote" value="${v('note')}" placeholder="optional"></label></div>`}
+  <div class="opts"><button class="opt" data-act="cman" id="cMan" aria-pressed="${!!(E&&E.manual)}">Manual only</button>${E?`<button class="btn warn" data-act="delcrit" data-i="${S.editIdx}">Remove</button><button class="btn" data-act="canceledit">Cancel</button>`:''}<button class="btn pri" data-act="addcrit">${E?'Save changes':'Add to '+esc(list.name)}</button></div></section>
+  <section class="sheet"><b>Hidden from Explore</b>${(list.skip||[]).length?`<p class="note" style="margin:0">Tap one to bring it back.</p><div class="opts">${list.skip.map(id=>`<button class="opt" data-act="unskip" data-g="${esc(id)}">${esc(S.gens[id]?S.gens[id].name:id)} ✕</button>`).join('')}</div>`:'<p class="note" style="margin:0">Nothing hidden. Tap “Hide all …” on an Explore pick to stop seeing that model, and its photos won’t load.</p>'}</section>
+  <section class="sheet"><b>Move watchlists to another device</b><p class="note" style="margin:0">Watchlists, saved and hidden cars live on this device. Copy them here and paste them on your other phone or laptop.</p>
+  <div class="opts"><button class="btn" data-act="exportls">Copy my data</button><button class="btn" data-act="importshow">Paste data</button></div><div id="impbox"></div></section>
+  <p><button class="btn warn" data-act="dellist">${S.confirmDel?'Tap again to delete '+esc(list.name):'Delete this watchlist'}</button></p>`;
+}
+
+/* preview sheet */
+const stars=n=>'<span class="stars" aria-label="'+n+' out of 5">'+'★'.repeat(n)+'☆'.repeat(5-n)+'</span>';
+function genSections(g){
+  if(!g)return'';
+  const q=s=>encodeURIComponent(s);
+  const yt=s=>'https://www.youtube.com/results?search_query='+q(s);
+  const gg=s=>'https://www.google.com/search?q='+q(s);
+  const media=(g.media||[]).filter(m=>okUrl(m[1])).map(m=>`<a href="${esc(m[1])}" target="_blank" rel="noopener">📰 ${esc(m[0])}<span>article</span></a>`).join('');
+  const searches=[[yt(g.name+' review'),'▶ Video reviews','YouTube'],[yt('Doug DeMuro '+g.name),'▶ Doug DeMuro on this car','YouTube'],[yt(g.name+' POV drive'),'▶ POV driving videos','YouTube'],
+    [gg(g.name+' review '+g.y[0]+' car and driver OR motor trend OR road and track'),'📰 Period road tests','Google'],[gg(g.name+' buyers guide'),'📰 Buyer’s guides','Google'],
+    [gg('site:'+(g.forum||'reddit.com')+' '+g.name+' common problems'),'💬 Owner forum: common problems ('+(g.forum||'forums')+')','Google'],
+    [gg('site:bringatrailer.com '+g.name),'🔨 Bring a Trailer: live and past auctions','Google'],[gg('site:carsandbids.com '+g.name),'🔨 Cars & Bids: live and past auctions','Google'],
+    [gg(g.name+' sold price bring a trailer OR cars and bids'),'💲 What they actually sell for','Google']]
+    .map(([u,t,s])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}<span>${s}</span></a>`).join('');
+  return `<section class="sec"><h3>Why it’s cool</h3><div class="badges"><span class="b ${g.tier==='gem'?'gem':''}">${esc(TIER[g.tier]||'')}</span><span class="b">${esc(g.code)} · ${g.y[0]}–${g.y[1]}</span></div>
+  <p style="margin:0">${esc(g.why)}</p><dl class="kv"><dt>Rarity</dt><dd>${esc(g.rare)}</dd><dt>Spec to look for</dt><dd>${esc(g.spot)}</dd></dl></section>
+  <section class="sec"><h3>Specs & ownership</h3><dl class="kv"><dt>Engine</dt><dd>${esc(g.eng)}</dd><dt>Power</dt><dd>${esc(g.hp)}</dd><dt>0–60 mph</dt><dd>${esc(g.z60)}</dd><dt>Fuel</dt><dd>${esc(g.fuel)}</dd>
+  <dt>Reliability</dt><dd>${stars(g.rel||3)}<br>${esc(g.relNote)}</dd><dt>Running costs</dt><dd>${esc(g.run)}</dd><dt>Insurance</dt><dd>${esc(g.ins)} (rough guide only, get a quote)</dd><dt>Check before buying</dt><dd>${esc(g.check)}</dd></dl>
+  <p class="note" style="margin:0">Specs are approximate. Reliability and cost notes summarize owner and forum consensus, so verify for any specific car.</p></section>
+  <section class="sec"><h3>Watch & read</h3><div class="links">${media}${searches}</div></section>`;
+}
+function openListing(id){const l=S.listings.find(x=>x.id===id);if(!l)return;S.ov={id};drawOv()}
+function openGen(gid){if(!S.gens[gid])return;S.ov={gen:gid};drawOv()}
+function closeOv(){S.ov=null;$('#ov').innerHTML='';document.body.classList.remove('lock')}
+function drawOv(){
+  const o=S.ov;if(!o)return;const list=curList();
+  if(o.gen){const g=S.gens[o.gen];const n=S.listings.filter(l=>l.gen===g.id&&!l.hidden).length;
+    $('#ov').innerHTML=`<div class="ov" role="dialog" aria-label="${esc(g.name)}"><div class="ovh"><b>${esc(g.name)}</b><button class="x" data-act="closeov" aria-label="Close">×</button></div><div class="wrap">${genSections(g)}<p class="note">${n} listed right now.</p></div></div>`;
+    document.body.classList.add('lock');return}
+  const l=S.listings.find(x=>x.id===o.id);if(!l){closeOv();return}const g=S.gens[l.gen];
+  const PH=photos(l),N=Math.max(1,PH.length);
+  const slides=PH.map((u,i)=>`<div class="slide"><img src="${esc(sized(u,true))}" alt="Photo ${i+1}" ${i>1?'loading="lazy"':''} decoding="async"></div>`).join('');
+  const inList=list&&g&&(list.criteria||[]).some(c=>c.gen===g.id);
+  $('#ov').innerHTML=`<div class="ov" role="dialog" aria-label="${esc(l.title)}"><div class="ovh"><b>${esc(l.title)}</b><button class="x" data-act="closeov" aria-label="Close">×</button></div>
+  ${slides?`<div class="gal"><div class="slides" id="slides">${slides}</div>${N>1?`<button class="gnav p" data-act="gprev" aria-label="Previous photo">‹</button><button class="gnav n" data-act="gnext" aria-label="Next photo">›</button><span class="gcount" id="gcount">1 / ${N}</span>`:''}</div>`:''}
+  <div class="wrap"><section class="sec"><div class="bigprice">${priceTxt(l)}</div><div class="badges">${badges(l)}</div>
+  <dl class="kv">${l.trim?`<dt>Trim</dt><dd>${esc(l.trim)}</dd>`:''}<dt>Kilometres</dt><dd>${l.km!=null?Math.round(l.km).toLocaleString('en-CA')+' km':'Not listed'}</dd><dt>Transmission</dt><dd>${esc(l.trans||'Not listed')}</dd>
+  <dt>Location</dt><dd>${esc([l.city,l.prov].filter(Boolean).join(', '))}${l.distKm!=null?' · ≈'+Math.round(l.distKm)+' km from Guelph':''}</dd><dt>Seller</dt><dd>${esc(l.seller||'—')}</dd>
+  <dt>Listed on</dt><dd>${esc(l.source||'')}${l.posted?' · posted '+ago(l.posted):''}</dd>${l.orig&&l.orig!==l.title?`<dt>Seller’s title</dt><dd>${esc(l.orig)}</dd>`:''}</dl>
+  <div class="acts">${g?(inList?`<button class="btn pri following" data-act="addgen" data-g="${esc(g.id)}">✓ Following ${esc(g.name)}</button>`:`<button class="btn pri" data-act="addgen" data-g="${esc(g.id)}">+ Follow ${esc(g.name)} on ${esc(list?list.name:'')}</button>`):''}
+  <button class="ic" data-act="star" data-id="${esc(l.id)}" aria-pressed="${!!l.starred}">★ Save</button><button class="ic" data-act="hide" data-id="${esc(l.id)}">Hide</button>${g&&!inList?`<button class="ic" data-act="skipgen" data-g="${esc(g.id)}">Hide all ${esc(g.name)} from Explore</button>`:''}
+  ${okUrl(l.url)?`<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">Open original ↗</a>`:''}${okUrl(l.alt)?`<a class="btn" href="${esc(l.alt)}" target="_blank" rel="noopener">Also listed ↗</a>`:''}</div></section>
+  ${l.desc?`<section class="sec"><h3>Seller’s description</h3><div class="desc clip" id="desc">${esc(l.desc)}</div><button class="ic" data-act="moredesc" style="justify-self:start">Show full description</button></section>`:''}
+  ${genSections(g)}</div></div>`;
+  document.body.classList.add('lock');
+  const sl=$('#slides');if(sl&&N>1)sl.addEventListener('scroll',()=>{const i=Math.round(sl.scrollLeft/sl.clientWidth);const c=$('#gcount');if(c)c.textContent=(i+1)+' / '+N},{passive:true});
+}
+function gstep(d){const sl=$('#slides');if(sl)sl.scrollTo({left:sl.scrollLeft+d*sl.clientWidth,behavior:'smooth'})}
+
+/* writes */
+const chains={};
+function saveList(){LS.set('lists',S.lists)}
+function setFilter(k,v){const list=curList();list.filters=Object.assign({},filt(list),{[k]:v});render();saveList(list)}
+function updListing(id,patch){const st=Object.assign({},SRC.state[id]||{},patch);SRC.state[id]=st;merge();const y=window.scrollY;render();window.scrollTo(0,y);if(S.ov&&S.ov.id===id){const j=JUST;drawOv();JUST=j;markJust()}LS.set('state',SRC.state)}
+function addGen(gid){const list=curList(),g=S.gens[gid];if(!list||!g)return;const y=window.scrollY;
+  if((list.criteria||[]).some(c=>c.gen===gid)){const prev=list.criteria;list.criteria=prev.filter(c=>c.gen!==gid);render();window.scrollTo(0,y);if(S.ov)drawOv();saveList(list);
+    toast('Unfollowed '+g.name,()=>{list.criteria=prev;render();if(S.ov)drawOv();saveList(list)});return}
+  list.criteria=[...(list.criteria||[]),{gen:gid,make:g.make,model:g.name,yFrom:g.y[0],yTo:g.y[1]}];render();window.scrollTo(0,y);if(S.ov){drawOv();markJust()}saveList(list);toast('Following '+g.name)}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-tab],[data-act]');
+  if(!t){const c=e.target.closest('[data-open]');if(c&&!e.target.closest('a'))openListing(c.dataset.open);return}
+  if(['body','tog','reset'].includes(t.dataset.act))S.limit=PAGE;
+  if(t.dataset.tab){POS[posKey()]={y:window.scrollY,limit:S.limit};S.tab=t.dataset.tab;S.editIdx=null;S.confirmDel=false;try{localStorage.setItem('cf-tab',S.tab)}catch(_){}
+    const p=POS[posKey()];S.limit=p?p.limit:PAGE;closeOv();render();const y=p?p.y:0;window.scrollTo(0,y);requestAnimationFrame(()=>window.scrollTo(0,y));return}
+  const a=t.dataset.act,list=curList();buzz();
+  if(['tog','body','star','addgen','cman','pick'].includes(a)){const k=t.dataset.v!=null?'v':t.dataset.id!=null?'id':t.dataset.g!=null?'g':t.dataset.i!=null?'i':null;JUST=[a,k,k?t.dataset[k]:null]}
+  if(a==='closeov')closeOv();
+  else if(a==='gprev')gstep(-1);else if(a==='gnext')gstep(1);
+  else if(a==='moredesc'){const d=$('#desc');if(d){d.classList.toggle('clip');t.textContent=d.classList.contains('clip')?'Show full description':'Show less'}}
+  else if(a==='geninfo')openGen(t.dataset.g);
+  else if(a==='showcrit'){const i=+t.dataset.i,y=window.scrollY;OPEN.has(i)?OPEN.delete(i):OPEN.add(i);render();window.scrollTo(0,y)}
+  else if(a==='addgen')addGen(t.dataset.g);
+  else if(a==='skipgen'||a==='unskip'){const list=curList(),gid=t.dataset.g,g=S.gens[gid];if(!list)return;const prev=list.skip||[],y=window.scrollY;
+    list.skip=a==='skipgen'?[...new Set([...prev,gid])]:prev.filter(x=>x!==gid);saveList(list);if(S.ov&&a==='skipgen')closeOv();render();window.scrollTo(0,y);
+    toast((a==='skipgen'?'Hid ':'Showing ')+(g?g.name:'model')+(a==='skipgen'?' from Explore':' again'),()=>{list.skip=prev;saveList(list);render()})}
+  else if(a==='pick'){POS[posKey()]={y:window.scrollY,limit:S.limit};OPEN.clear();S.cur=t.dataset.id;const p=POS[S.tab+'|'+S.cur];S.limit=p?p.limit:PAGE;requestAnimationFrame(()=>window.scrollTo(0,p?p.y:0));S.confirmDel=false;S.editIdx=null;try{localStorage.setItem('cf-cur',S.cur)}catch(_){}render()}
+  else if(a==='body'){const f=filt(list),v=t.dataset.v;setFilter('bodies',f.bodies.includes(v)?f.bodies.filter(x=>x!==v):[...f.bodies,v])}
+  else if(a==='tog')setFilter(t.dataset.v,!filt(list)[t.dataset.v]);
+  else if(a==='reset'){list.filters=Object.assign({},DEF);render();saveList(list)}
+  else if(a==='star'){const l=S.listings.find(x=>x.id===t.dataset.id);if(l)updListing(l.id,{starred:!l.starred})}
+  else if(a==='hide'){const id=t.dataset.id;updListing(id,{hidden:true});if(S.ov&&S.ov.id===id)closeOv();toast('Hidden',()=>updListing(id,{hidden:false}))}
+  else if(a==='delcrit'){OPEN.clear();S.editIdx=null;const prev=list.criteria||[],gone=prev[+t.dataset.i],nm=gone&&(gone.gen&&S.gens[gone.gen]?S.gens[gone.gen].name:[gone.make,gone.model].join(' '));list.criteria=prev.filter((_,i)=>i!==+t.dataset.i);render();saveList(list);toast('Removed '+(nm||'car'),()=>{list.criteria=prev;render();saveList(list)})}
+  else if(a==='editcrit'){S.editIdx=+t.dataset.i;render();const f=$('#critForm');f&&f.scrollIntoView({behavior:'smooth',block:'center'})}
+  else if(a==='canceledit'){S.editIdx=null;render()}
+  else if(a==='cman'){t.setAttribute('aria-pressed',t.getAttribute('aria-pressed')!=='true');JUST=null;t.classList.remove('just');void t.offsetWidth;t.classList.add('just')}
+  else if(a==='addcrit'){const E=S.editIdx!=null?(list.criteria||[])[S.editIdx]:null;let c;
+    if(E&&E.gen)c=Object.assign({},E,{yFrom:+$('#cFrom').value||null,yTo:+$('#cTo').value||null,manual:$('#cMan').getAttribute('aria-pressed')==='true'});
+    else{const make=$('#cMake').value.trim(),model=$('#cModel').value.trim();if(!make&&!model){toast('Enter a make or model');return}
+      c={make:make||'Any',model,yFrom:+$('#cFrom').value||null,yTo:+$('#cTo').value||null,body:$('#cBody').value||null,manual:$('#cMan').getAttribute('aria-pressed')==='true',note:$('#cNote').value.trim()||null}}
+    if(S.editIdx!=null){list.criteria=(list.criteria||[]).map((x,i)=>i===S.editIdx?c:x);S.editIdx=null;toast('Saved')}else{list.criteria=[...(list.criteria||[]),c];toast('Added')}
+    render();saveList(list)}
+  else if(a==='newlist'){$('#main').innerHTML=`<section class="sheet"><h2 style="margin:0">New watchlist</h2><label>Name<input type="text" id="nlName" placeholder="e.g. Dad, Jack, Winter beater"></label><div><button class="btn pri" data-act="createlist">Create</button></div></section>`;const i=$('#nlName');i&&i.focus()}
+  else if(a==='createlist'){const n=$('#nlName').value.trim();if(!n){toast('Give it a name');return}const id=n.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+Date.now().toString(36);const nl={id,name:n,order:S.lists.length,criteria:[],filters:Object.assign({},DEF)};S.lists.push(nl);S.cur=id;S.tab='lists';render();saveList(nl)}
+  else if(a==='dellist'){if(!S.confirmDel){S.confirmDel=true;render();return}S.confirmDel=false;const id=list.id;S.lists=S.lists.filter(l=>l.id!==id);S.cur=S.lists[0]&&S.lists[0].id;render();saveList()}
+  else if(a==='exportls'){navigator.clipboard.writeText(JSON.stringify({lists:S.lists,state:SRC.state})).then(()=>toast('Copied, paste it on your other device'),()=>toast('Couldn’t copy'))}
+  else if(a==='importshow'){$('#impbox').innerHTML='<textarea id="impt" rows="4" style="width:100%;margin-top:8px;font:14px monospace;border-radius:9px;border:1.5px solid var(--line);padding:8px;background:var(--bg);color:var(--ink)" placeholder="Paste here"></textarea><button class="btn pri" data-act="importgo" style="margin-top:8px">Load it</button>'}
+  else if(a==='importgo'){try{const d=JSON.parse($('#impt').value);if(!Array.isArray(d.lists))throw 0;const prevL=S.lists,prevS=SRC.state;S.lists=d.lists;SRC.state=d.state||{};saveList();LS.set('state',SRC.state);merge();render();toast('Loaded',()=>{S.lists=prevL;SRC.state=prevS;saveList();LS.set('state',prevS);merge();render()})}catch(_){toast('That doesn’t look like rumbl data')}}
+  else if(a==='copyask'){navigator.clipboard.writeText('Refresh rumbl').then(()=>toast('Copied, paste it to Claude'),()=>toast('Copy failed, just type it to Claude'))}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.ov)closeOv();else if(S.ov&&S.ov.id&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))gstep(e.key==='ArrowLeft'?-1:1);else if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.open)openListing(e.target.dataset.open);else if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.act==='showcrit')e.target.click()});
+$('#refreshBtn').addEventListener('click',()=>{closeOv();$('#main').innerHTML=`<section class="sheet"><h2 style="margin:0">Refresh listings</h2><p style="margin:0">Claude does the scanning and updates this site. In your chat with Claude, say:</p><p style="font:700 24px 'Barlow Condensed',sans-serif;margin:0">“Refresh rumbl”</p><p class="note" style="margin:0">Claude searches every generation across Kijiji and AutoTrader.ca (dealer lots and private sellers), plus auctions, then new listings appear here with a NEW badge.</p><div class="acts"><button class="btn pri" data-act="copyask">Copy message</button><button class="btn" data-tab="${S.tab==='lists'?'following':S.tab}">Back</button></div></section>`});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='lname'){clearTimeout(t._d);t._d=setTimeout(()=>{const list=curList();list.name=t.value.trim()||list.name;saveList(list);$('#chips').innerHTML=chipsHtml()},600)}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='sort'){S.sort=t.value;S.limit=PAGE;render()}else if(t.dataset.f==='dist'){S.limit=PAGE;setFilter('dist',t.value)}else if(t.dataset.f==='maxPrice'||t.dataset.f==='maxKm'){S.limit=PAGE;setFilter(t.dataset.f,+t.value||null)}});
+{const qi=$('#q'),qc=$('#qclear');let qt;
+  qi.addEventListener('input',()=>{clearTimeout(qt);qc.hidden=!qi.value;qt=setTimeout(()=>{Q=qi.value;S.limit=PAGE;render();window.scrollTo(0,0)},180)});
+  qc.addEventListener('click',()=>{qi.value='';qc.hidden=true;Q='';S.limit=PAGE;render();qi.focus()});
+  qi.addEventListener('keydown',e=>{if(e.key==='Enter')qi.blur()})}
+{const tb=$('#totop');let mx=-1,my=-1,hv=null,raf=0;
+  const hov=()=>{raf=0;const el=mx<0?null:document.elementFromPoint(mx,my);const c=el&&!S.ov?el.closest('.card'):null;if(c!==hv){hv&&hv.classList.remove('hov');c&&c.classList.add('hov');hv=c}};
+  const q=()=>{if(!raf)raf=requestAnimationFrame(hov)};
+  if(window.matchMedia&&matchMedia('(hover:hover)').matches){document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;q()},{passive:true});document.addEventListener('mouseleave',()=>{mx=-1;q()})}
+  window.addEventListener('scroll',()=>{tb.classList.toggle('on',window.scrollY>700&&S.tab!=='lists');q()},{passive:true});
+  tb.addEventListener('click',()=>{window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})})}
+document.addEventListener('error',e=>{if(e.target&&e.target.tagName==='IMG')e.target.remove()},true);
+
+fetch('data/listings.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){SRC.file=a;merge();render()}}).catch(()=>{});
+fetch('data/gens.json').then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){const o={};for(const g of a)if(g&&typeof g.id==='string')o[g.id]=g;S.gens=o;render();if(S.ov)drawOv()}}).catch(()=>{});
+render();
+S.loaded=true;SRC.state=LS.get('state',{});
+{const saved=LS.get('lists',null);if(Array.isArray(saved)&&saved.length){S.lists=saved;render()}
+ else fetch('data/seed.json').then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){S.lists=a;saveList();render()}}).catch(()=>{})}
+fetch('data/meta.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(m=>{S.meta=m;render()}).catch(()=>{});
+}
+</script>
+</body>
+</html>
