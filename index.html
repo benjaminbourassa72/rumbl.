@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+    <meta http-equiv="Cache-Control" content="no-cache">
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -549,14 +550,18 @@ document.addEventListener('change',e=>{const t=e.target;if(t.id==='sort'){S.sort
   tb.addEventListener('click',()=>{window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})})}
 document.addEventListener('error',e=>{if(e.target&&e.target.tagName==='IMG')e.target.remove()},true);
 
-fetch('data/listings.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){SRC.file=a;merge();render()}}).catch(()=>{});
+fetch('data/listings.json?t='+Date.now(),{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){SRC.file=a;merge();render()}}).catch(()=>{});
 fetch('data/catalog.json').then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){CAT=a;if(S.tab==='lists')updForm()}}).catch(()=>{});
 fetch('data/gens.json').then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){const o={};for(const g of a)if(g&&typeof g.id==='string')o[g.id]=g;S.gens=o;render();if(S.ov)drawOv()}}).catch(()=>{});
 render();
 S.loaded=true;SRC.state=LS.get('state',{});
 {const saved=LS.get('lists',null);if(Array.isArray(saved)&&saved.length){S.lists=saved;render()}
  else fetch('data/seed.json').then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){S.lists=a;saveList();render()}}).catch(()=>{})}
-fetch('data/meta.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(m=>{S.meta=m;render()}).catch(()=>{});
+const APPV='8';
+fetch('data/meta.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(m=>{
+  if(m&&m.app&&m.app!==APPV){let tried='';try{tried=sessionStorage.getItem('rumbl-v')||''}catch(_){}
+    if(tried!==m.app){try{sessionStorage.setItem('rumbl-v',m.app)}catch(_){}location.replace(location.pathname+'?v='+m.app);return}}
+  S.meta=m;render()}).catch(()=>{});
 }
 </script>
 </body>
