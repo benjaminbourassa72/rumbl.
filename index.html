@@ -90,6 +90,7 @@ input[type=number],input[type=text],select.f{border:1.5px solid var(--line);back
 .crit.editing{background:var(--blue2);border-radius:10px;padding-inline:8px}
 h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:16px 0 4px}
 .note{font-size:13px;color:var(--mute)}
+.reqs{display:grid;gap:8px}.reqrow{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--blue2);padding-top:8px}.count .ic{margin-left:8px}
 .hidnote{display:flex;gap:12px;align-items:center;justify-content:space-between;border:1px dashed var(--mute);border-radius:12px;padding:10px 12px;margin:0 0 12px}.hidnote .btn{flex:none}
 .b.hidm{background:transparent;border:1px dashed var(--mute);color:var(--mute)}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px) scale(.96);background:#111;color:#fff;border-radius:14px;padding:10px 12px 10px 16px;font-size:15px;opacity:0;transition:opacity .2s,transform .35s cubic-bezier(.34,1.56,.64,1);pointer-events:none;z-index:30;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px #0004}
@@ -301,7 +302,7 @@ function renderInner(){
   const hidNames=[...new Set(hidHits.map(l=>S.gens[l.gen]?S.gens[l.gen].name:l.gen))].join(', '),mb=(hidHits.length*30/1024);
   const hidBox=hidHits.length?(REVEAL?`<div class="hidnote"><div><b>Showing ${hidHits.length} car${hidHits.length===1?'':'s'} from models you hid</b> (${esc(hidNames)}). They’re marked “Hidden model”.</div><button class="btn" data-act="reveal" data-v="0">Hide them again</button></div>`
     :`<div class="hidnote"><div><b>${hidHits.length} more car${hidHits.length===1?'':'s'} hidden</b> because you hid ${esc(hidNames)} on ${esc(list.name)}.<br><span class="note">Showing them loads their photos as you scroll, about ${mb<1?Math.max(1,Math.round(mb*1024))+' KB':mb.toFixed(1)+' MB'} if you scroll through all of them. They stay hidden from Explore.</span></div><button class="btn" data-act="reveal" data-v="1">Show them</button></div>`):'';
-  main.innerHTML=`${filterSheet(list)}<div class="bar"><span class="count">${qs.length?items.length+' result'+(items.length===1?'':'s')+' for “'+esc(Q.trim())+'” across all listings':items.length+' '+(S.tab==='explore'?'suggestions':'matches')}</span></div>
+  main.innerHTML=`${filterSheet(list)}<div class="bar"><span class="count">${qs.length?items.length+' result'+(items.length===1?'':'s')+' for “'+esc(Q.trim())+'” across all listings <button class="ic" data-act="reqfromq">Missing a car? Request it</button>':items.length+' '+(S.tab==='explore'?'suggestions':'matches')}</span></div>
   ${hidBox}${S.tab==='explore'&&!qs.length?`<p class="note">Cars Claude thinks fit <b>${esc(list.name)}</b>, with rare, undervalued and clean stock cars ranked first. Tap any car to preview it.</p>`:''}
   <div class="feed" id="feed">${items.length?items.slice(0,S.limit).map(l=>card(l,S.tab,list)).join('')+moreTail(items):`<div class="empty">${S.listings.length?'Nothing matches these filters. Try a wider distance or fewer filters.':'No listings yet. Tap Refresh to ask Claude for a scan.'}</div>`}</div>`;
 }
@@ -327,12 +328,26 @@ function listsView(list){
   <div class="row"><label>Year from<input type="number" id="cFrom" value="${v('yFrom')}" inputmode="numeric" placeholder="1990"></label><label>Year to<input type="number" id="cTo" value="${v('yTo')}" inputmode="numeric" placeholder="2007"></label></div>
   ${E&&E.gen?'':`<div class="row"><label>Body type<select class="f" id="cBody"><option value="">Any</option>${BODIES.map(b=>`<option ${E&&E.body===b?'selected':''}>${b}</option>`).join('')}</select></label><label>Note<input type="text" id="cNote" value="${v('note')}" placeholder="optional"></label></div>`}
   <div class="opts"><button class="opt" data-act="cman" id="cMan" aria-pressed="${!!(E&&E.manual)}">Manual only</button>${E?`<button class="btn warn" data-act="delcrit" data-i="${S.editIdx}">Remove</button><button class="btn" data-act="canceledit">Cancel</button>`:''}<button class="btn pri" data-act="addcrit">${E?'Save changes':'Add to '+esc(list.name)}</button></div></section>
+  ${reqSection()}
   <section class="sheet"><b>Hidden from Explore</b>${(list.skip||[]).length?`<p class="note" style="margin:0">Tap one to bring it back.</p><div class="opts">${list.skip.map(id=>`<button class="opt" data-act="unskip" data-g="${esc(id)}">${esc(S.gens[id]?S.gens[id].name:id)} ✕</button>`).join('')}</div>`:'<p class="note" style="margin:0">Nothing hidden. Tap “Hide all …” on an Explore pick to stop seeing that model, and its photos won’t load.</p>'}</section>
   <section class="sheet"><b>Move watchlists to another device</b><p class="note" style="margin:0">Watchlists, saved and hidden cars live on this device. Copy them here and paste them on your other phone or laptop.</p>
   <div class="opts"><button class="btn" data-act="exportls">Copy my data</button><button class="btn" data-act="importshow">Paste data</button></div><div id="impbox"></div></section>
   <p><button class="btn warn" data-act="dellist">${S.confirmDel?'Tap again to delete '+esc(list.name):'Delete this watchlist'}</button></p>`;
 }
 
+/* requests for missing generations: opened as GitHub issues, picked up by Claude at the next refresh */
+const REPO='https://github.com/benjaminbourassa72/rumbl.';
+const reqs=()=>LS.get('reqs',[]);
+const reqDone=r=>{const mk=nrm(r.make),md=nrm(r.model);return !!md&&Object.values(S.gens).some(g=>(!mk||nrm(g.make)===mk||nrm(g.name).includes(mk))&&nrm(g.name+' '+(g.code||'')+' '+g.id).includes(md))};
+function reqSection(){
+  const P=S.reqPre||{},R=reqs();
+  const rows=R.map((r,i)=>`<div class="reqrow"><div><b>${esc([r.make,r.model].filter(Boolean).join(' '))}</b>${r.years?' · '+esc(r.years):''}<br><span class="note">${reqDone(r)?'In rumbl now. Look for it in Explore.':'Waiting for the next refresh'}</span></div><button class="ic" data-act="reqdel" data-i="${i}">Remove</button></div>`).join('');
+  return `<section class="sheet" id="reqForm"><b>Missing a car?</b><p class="note" style="margin:0">Request a generation rumbl doesn’t know yet. At your next “Refresh rumbl”, Claude adds it with the why-it’s-cool info, specs and links, and starts scanning for it.</p>
+  <div class="row"><label>Make<input type="text" id="rqMake" value="${esc(P.make||'')}" placeholder="e.g. Nissan"></label><label>Model<input type="text" id="rqModel" value="${esc(P.model||'')}" placeholder="e.g. Pao"></label></div>
+  <div class="row"><label>Years<input type="text" id="rqYears" placeholder="e.g. 1989–1991 (optional)"></label><label>Notes<input type="text" id="rqNote" placeholder="trim, why, anything (optional)"></label></div>
+  <div class="opts"><button class="btn pri" data-act="reqsend">Send request</button></div>
+  <p class="note" style="margin:0">Sending opens GitHub with your request filled in. Tap “Create” there (sign in to GitHub once in Safari).</p>${rows?`<div class="reqs">${rows}</div>`:''}</section>`;
+}
 /* preview sheet */
 const stars=n=>'<span class="stars" aria-label="'+n+' out of 5">'+'★'.repeat(n)+'☆'.repeat(5-n)+'</span>';
 function genSections(g){
@@ -406,6 +421,15 @@ document.addEventListener('click',e=>{
   else if(a==='geninfo')openGen(t.dataset.g);
   else if(a==='showcrit'){const i=+t.dataset.i,y=window.scrollY;OPEN.has(i)?OPEN.delete(i):OPEN.add(i);render();window.scrollTo(0,y)}
   else if(a==='addgen')addGen(t.dataset.g);
+  else if(a==='reqfromq'){const w=Q.trim().split(/\s+/);S.reqPre={make:w[0]||'',model:w.slice(1).join(' ')};POS[posKey()]={y:window.scrollY,limit:S.limit};S.tab='lists';closeOv();render();
+    document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab==='lists'));requestAnimationFrame(()=>{const f=$('#reqForm');f&&f.scrollIntoView({behavior:'smooth',block:'center'})})}
+  else if(a==='reqsend'){const make=$('#rqMake').value.trim(),model=$('#rqModel').value.trim(),years=$('#rqYears').value.trim(),note=$('#rqNote').value.trim();
+    if(!model&&!make){toast('Add a make or model first');return}
+    const title='Add: '+[make,model].filter(Boolean).join(' ')+(years?' ('+years+')':'');
+    const body=['Make: '+make,'Model: '+model,'Years: '+(years||'any'),'Notes: '+(note||'none'),'Watchlist: '+(curList()?curList().name:''),'','Requested from the rumbl app. Claude adds this at the next refresh.'].join('\n');
+    window.open(REPO+'/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(body),'_blank','noopener');
+    LS.set('reqs',[...reqs(),{make,model,years,note,at:new Date().toISOString(),batch:(S.meta&&S.meta.batch||0)+1}]);S.reqPre=null;render();toast('Request ready. Tap Create on GitHub')}
+  else if(a==='reqdel'){const R=reqs(),i=+t.dataset.i,prev=R.slice();R.splice(i,1);LS.set('reqs',R);render();toast('Removed',()=>{LS.set('reqs',prev);render()})}
   else if(a==='reveal'){REVEAL=t.dataset.v==='1';S.limit=PAGE;render();window.scrollTo(0,0)}
   else if(a==='skipgen'||a==='unskip'){const list=curList(),gid=t.dataset.g,g=S.gens[gid];if(!list)return;const prev=list.skip||[],y=window.scrollY;
     list.skip=a==='skipgen'?[...new Set([...prev,gid])]:prev.filter(x=>x!==gid);saveList(list);if(S.ov&&a==='skipgen')closeOv();render();window.scrollTo(0,y);
