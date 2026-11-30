@@ -90,6 +90,8 @@ input[type=number],input[type=text],select.f{border:1.5px solid var(--line);back
 .crit.editing{background:var(--blue2);border-radius:10px;padding-inline:8px}
 h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:16px 0 4px}
 .note{font-size:13px;color:var(--mute)}
+.combo{position:relative;display:block}.clist{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;max-height:260px;overflow-y:auto;background:var(--card);border:1.5px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003;display:block;padding:4px}
+.clist[hidden]{display:none}.copt{display:block;padding:9px 12px;border-radius:8px;cursor:pointer;font-weight:500}.copt:hover{background:var(--blue2)}
 .reqs{display:grid;gap:8px}.tokbox summary{cursor:pointer;font-weight:600}.tokbox ol{padding-left:18px;margin:8px 0}.reqrow{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--blue2);padding-top:8px}.count .ic{margin-left:8px}
 .hidnote{display:flex;gap:12px;align-items:center;justify-content:space-between;border:1px dashed var(--mute);border-radius:12px;padding:10px 12px;margin:0 0 12px}.hidnote .btn{flex:none}
 .b.ripe{background:#f28c28;color:#111}.b.hidm{background:transparent;border:1px dashed var(--mute);color:var(--mute)}
@@ -207,6 +209,7 @@ function merge(){const m=new Map();for(const l of SRC.db)m.set(l.id,l);for(const
 
 /* matching */
 function critMatch(c,l){
+  if(c.gens){if(!c.gens.includes(l.gen))return false;if(c.yFrom&&l.year<c.yFrom)return false;if(c.yTo&&l.year>c.yTo)return false;if(c.body&&c.body!==l.body)return false;if(c.manual&&lc(l.trans)!=='manual')return false;return true}
   if(c.gen){if(l.gen!==c.gen)return false;if(c.yFrom&&l.year<c.yFrom)return false;if(c.yTo&&l.year>c.yTo)return false;if(c.manual&&lc(l.trans)!=='manual')return false;return true}
   const mk=nrm(c.make),md=nrm(c.model),lm=nrm(l.model),hay=lm+' '+nrm(l.title);
   if(mk&&mk!=='any'&&mk!==nrm(l.make))return false;
@@ -240,15 +243,17 @@ function sorted(a){
   else s.sort((x,y)=>rank(y)-rank(x));
   return s;
 }
-const following=list=>S.listings.filter(l=>matches(l,list)&&passes(l,filt(list)));
+const following=list=>S.listings.filter(l=>matches(l,list)&&!hiddenFor(l,list)&&passes(l,filt(list)));
 const skipped=(l,list)=>!!(l.gen&&(list.skip||[]).includes(l.gen));
+const followsGen=(list,id)=>(list.criteria||[]).some(c=>c.gen===id||(c.gens||[]).includes(id));
+const hiddenFor=(l,list)=>skipped(l,list)&&!followsGen(list,l.gen);
 const explore=list=>S.listings.filter(l=>!matches(l,list)&&!skipped(l,list)&&passes(l,filt(list)));
-function genFor(c){if(c.gen)return S.gens[c.gen];const mk=nrm(c.make),md=lc(c.model);
+function genFor(c){if(c.gen)return S.gens[c.gen];if(c.gens)return c.gens.length===1?S.gens[c.gens[0]]:null;const mk=nrm(c.make),md=lc(c.model);
   return Object.values(S.gens).find(g=>(mk==='any'||nrm(g.make)===mk)&&(!md||new RegExp(g.rx,'i').test(md))&&(!c.yFrom||c.yFrom<=g.y[1])&&(!c.yTo||c.yTo>=g.y[0]))}
 
 /* cards */
 function priceTxt(l){if(l.price==null)return 'Price n/a';return l.currency==='USD'?`US${money(l.price)} <small>≈ ${money(cad(l))} CAD</small>`:money(l.price)}
-function badges(l){const g=S.gens[l.gen],cl=curList();return [cl&&skipped(l,cl)&&!matches(l,cl)?'<span class="b hidm">Hidden model</span>':'',isNew(l)?'<span class="b new">NEW</span>':'',g&&g.tier==='gem'?'<span class="b gem">Hidden gem</span>':'',lc(l.trans)==='manual'?'<span class="b man">Manual</span>':(l.trans?`<span class="b">${esc(l.trans)}</span>`:''),(l.flags||[]).includes('Stock / clean')?'<span class="b stock">Stock / clean</span>':'',(l.flags||[]).includes('Ripe')?'<span class="b ripe">Ripe</span>':'',isMod(l)?'<span class="b mod">Modified</span>':'',l.body?`<span class="b">${esc(l.body)}</span>`:'',l.auction?`<span class="b">Auction${l.auctionEnds?' · ends '+esc(l.auctionEnds):''}</span>`:'',/rebuilt|salvage|parts|project/.test(lc(l.titleStatus))?`<span class="b bad">${esc(l.titleStatus)}</span>`:''].join('')}
+function badges(l){const g=S.gens[l.gen],cl=curList();return [cl&&hiddenFor(l,cl)?'<span class="b hidm">Hidden model</span>':'',isNew(l)?'<span class="b new">NEW</span>':'',g&&g.tier==='gem'?'<span class="b gem">Hidden gem</span>':'',lc(l.trans)==='manual'?'<span class="b man">Manual</span>':(l.trans?`<span class="b">${esc(l.trans)}</span>`:''),(l.flags||[]).includes('Stock / clean')?'<span class="b stock">Stock / clean</span>':'',(l.flags||[]).includes('Ripe')?'<span class="b ripe">Ripe</span>':'',isMod(l)?'<span class="b mod">Modified</span>':'',l.body?`<span class="b">${esc(l.body)}</span>`:'',l.auction?`<span class="b">Auction${l.auctionEnds?' · ends '+esc(l.auctionEnds):''}</span>`:'',/rebuilt|salvage|parts|project/.test(lc(l.titleStatus))?`<span class="b bad">${esc(l.titleStatus)}</span>`:''].join('')}
 function metaBits(l){return [l.km!=null?Math.round(l.km).toLocaleString('en-CA')+' km':null,[l.city,l.prov].filter(Boolean).join(', ')||null,l.distKm!=null?Math.round(l.distKm)+' km away':null].filter(Boolean)}
 function card(l,mode,list){
   const g=S.gens[l.gen];
@@ -259,7 +264,7 @@ function card(l,mode,list){
   <div class="price">${priceTxt(l)}</div><div class="meta">${metaBits(l).map(esc).join(' · ')}</div><div class="badges">${badges(l)}</div>
   ${g?`<div class="genp">${esc(g.name)} · ${esc(g.code)}</div>`:''}
   ${mode==='explore'&&why?`<div class="why">${esc(why)}</div>`:''}
-  <div class="acts">${mode==='explore'&&g?((list.criteria||[]).some(c=>c.gen===g.id)?`<button class="btn pri following" data-act="addgen" data-g="${esc(g.id)}">✓ Following</button>`:`<button class="btn pri" data-act="addgen" data-g="${esc(g.id)}">+ Follow this generation</button>`):''}
+  <div class="acts">${mode==='explore'&&g?(followsGen(list,g.id)?`<button class="btn pri following" data-act="addgen" data-g="${esc(g.id)}">✓ Following</button>`:`<button class="btn pri" data-act="addgen" data-g="${esc(g.id)}">+ Follow this generation</button>`):''}
   <button class="ic" data-act="star" data-id="${esc(l.id)}" aria-pressed="${!!l.starred}">★ Save</button>
   <button class="ic" data-act="hide" data-id="${esc(l.id)}">Hide</button>${mode==='explore'&&g?`<button class="ic" data-act="skipgen" data-g="${esc(g.id)}">Hide all ${esc(g.name)}</button>`:''}</div></div></article>`;
 }
@@ -293,10 +298,10 @@ function renderInner(){
   const main=$('#main');
   if(!db){main.innerHTML=`<div class="empty">${S.loaded?'Your saved data can’t be reached from this view. Open the app from Claude while signed in.':'Loading your garage…'}</div>`;return}
   if(!list){main.innerHTML=`<div class="empty">No watchlists yet.<br><br><button class="btn pri" data-act="newlist">Create a watchlist</button></div>`;return}
-  if(S.tab==='lists'){main.innerHTML=listsView(list);return}
+  if(S.tab==='lists'){main.innerHTML=listsView(list);updForm();return}
   const qs=Q.trim().toLowerCase().split(/\s+/).filter(Boolean),qn=w=>w.replace(/[^a-z0-9]/g,'');
   const hit=l=>{const g=S.gens[l.gen]||{};const h=nrm([l.title,l.make,l.model,l.trim,g.name,g.code,l.orig].join(' '));const whole=qn(Q.toLowerCase());return h.includes(whole)||(qs.length>1&&qs.every(w=>w.length>1&&h.includes(qn(w))))};
-  const hid=l=>skipped(l,list)&&!matches(l,list);
+  const hid=l=>hiddenFor(l,list);
   const all=qs.length?S.listings.filter(l=>passes(l,filt(list))&&hit(l)):null,hidHits=all?all.filter(hid):[];
   const items=sorted(all?(REVEAL?all:all.filter(l=>!hid(l))):(S.tab==='explore'?explore(list):following(list)));S.items=items;
   const hidNames=[...new Set(hidHits.map(l=>S.gens[l.gen]?S.gens[l.gen].name:l.gen))].join(', '),mb=(hidHits.length*30/1024);
@@ -317,16 +322,18 @@ function more(){const m=document.getElementById('more'),list=curList();if(!m)ret
 function listsView(list){
   const E=S.editIdx!=null?(list.criteria||[])[S.editIdx]:null,v=k=>esc(E&&E[k]!=null?E[k]:'');
   const crit=(list.criteria||[]).map((c,i)=>{const g=genFor(c);const name=c.gen&&g?g.name:[c.make&&c.make!=='Any'?c.make:'Any make',c.model||''].join(' ').trim();
-    const n=S.listings.filter(l=>critMatch(c,l)&&!l.hidden).length;
+    const rowL=S.listings.filter(l=>critMatch(c,l)&&!l.hidden&&!hiddenFor(l,list)),n=rowL.length;
     return `<div class="crit${i===S.editIdx?' editing':''}${OPEN.has(i)?' open':''}" data-act="showcrit" data-i="${i}" role="button" tabindex="0" aria-expanded="${OPEN.has(i)}"><div><b>${esc(name)}</b><br><span>${esc([c.yFrom||c.yTo?`${c.yFrom||'…'}–${c.yTo||'…'}`:'Any year',c.body||'',c.manual?'manual only':''].filter(Boolean).join(' · '))}</span> <span class="cnt2">${n} for sale</span></div>
     <span class="cbtns">${g?`<button class="ic" data-act="geninfo" data-g="${esc(g.id)}">About</button>`:''}<button class="ic" data-act="editcrit" data-i="${i}">Edit</button></span></div>
-    ${OPEN.has(i)?`<div class="feed sub">${sorted(S.listings.filter(l=>critMatch(c,l)&&!l.hidden)).map(l=>card(l,'following',list)).join('')}</div>`:''}`}).join('');
+    ${OPEN.has(i)?`<div class="feed sub">${sorted(rowL).map(l=>card(l,'following',list)).join('')}</div>`:''}`}).join('');
   return `<h2>${esc(list.name)}</h2><label>Watchlist name<input type="text" id="lname" value="${esc(list.name)}"></label>
   <h2>Cars you’re following</h2>${crit||'<p class="note">No cars yet. Add one below, or tap “Follow this generation” on an Explore pick.</p>'}
   <section class="sheet" id="critForm"><b>${E?'Edit '+esc(E.gen&&S.gens[E.gen]?S.gens[E.gen].name:[E.make,E.model].filter(Boolean).join(' ')):'Add a car'}</b>
-  ${E&&E.gen?'<p class="note" style="margin:0">This follows a generation. Narrow or widen the years below.</p>':`<div class="row"><label>Make<input type="text" id="cMake" value="${v('make')}" placeholder="e.g. Toyota, or Any"></label><label>Model<input type="text" id="cModel" value="${v('model')}" placeholder="e.g. Land Cruiser (blank = any)"></label></div>`}
-  <div class="row"><label>Year from<input type="number" id="cFrom" value="${v('yFrom')}" inputmode="numeric" placeholder="1990"></label><label>Year to<input type="number" id="cTo" value="${v('yTo')}" inputmode="numeric" placeholder="2007"></label></div>
-  ${E&&E.gen?'':`<div class="row"><label>Body type<select class="f" id="cBody"><option value="">Any</option>${BODIES.map(b=>`<option ${E&&E.body===b?'selected':''}>${b}</option>`).join('')}</select></label><label>Note<input type="text" id="cNote" value="${v('note')}" placeholder="optional"></label></div>`}
+  ${E&&E.gen?'<p class="note" style="margin:0">This follows a generation. Narrow or widen the years below.</p>':`<div class="row"><label>Make<span class="combo"><input type="text" id="cMake" data-combo="make" autocomplete="off" autocapitalize="words" value="${esc(E&&E.make&&E.make!=='Any'?E.make:'')}" placeholder="Type or pick, e.g. Toyota"><span class="clist" hidden></span></span></label>
+  <label>Model<span class="combo"><input type="text" id="cModel" data-combo="model" autocomplete="off" autocapitalize="words" value="${v('model')}" placeholder="Pick a make first"><span class="clist" hidden></span></span></label></div>
+  <div class="row" id="cGenRow" hidden><label>Generation<select class="f" id="cGen"><option value="">Any generation</option></select></label></div>`}
+  <div class="row"><label>Year from<select class="f" id="cFrom" data-v="${esc(E&&E.yFrom||'')}"></select></label><label>Year to<select class="f" id="cTo" data-v="${esc(E&&E.yTo||'')}"></select></label></div>
+  ${E&&E.gen?'':`<div class="row"><label>Body type<select class="f" id="cBody" data-v="${esc(E&&E.body||'')}"></select></label><label>Note<input type="text" id="cNote" value="${v('note')}" placeholder="optional"></label></div><p class="note" id="cHint" style="margin:0" hidden></p>`}
   <div class="opts"><button class="opt" data-act="cman" id="cMan" aria-pressed="${!!(E&&E.manual)}">Manual only</button>${E?`<button class="btn warn" data-act="delcrit" data-i="${S.editIdx}">Remove</button><button class="btn" data-act="canceledit">Cancel</button>`:''}<button class="btn pri" data-act="addcrit">${E?'Save changes':'Add to '+esc(list.name)}</button></div></section>
   ${reqSection()}
   <section class="sheet"><b>Hidden from Explore</b>${(list.skip||[]).length?`<p class="note" style="margin:0">Tap one to bring it back.</p><div class="opts">${list.skip.map(id=>`<button class="opt" data-act="unskip" data-g="${esc(id)}">${esc(S.gens[id]?S.gens[id].name:id)} ✕</button>`).join('')}</div>`:'<p class="note" style="margin:0">Nothing hidden. Tap “Hide all …” on an Explore pick to stop seeing that model, and its photos won’t load.</p>'}</section>
@@ -334,6 +341,46 @@ function listsView(list){
   <div class="opts"><button class="btn" data-act="exportls">Copy my data</button><button class="btn" data-act="importshow">Paste data</button></div><div id="impbox"></div></section>
   <p><button class="btn warn" data-act="dellist">${S.confirmDel?'Tap again to delete '+esc(list.name):'Delete this watchlist'}</button></p>`;
 }
+
+/* watchlist form: AutoTrader-style make → model → generation → years / body, limited to what rumbl scans */
+let CAT=[];
+const catMake=mk=>CAT.find(m=>lc(m.make)===lc(mk.trim()));
+const catModel=(mk,md)=>{const m=catMake(mk);return m?m.models.find(x=>lc(x.model)===lc(md.trim())):null};
+function comboOpts(inp){
+  const q=lc(inp.value.trim());let all;
+  if(inp.dataset.combo==='make')all=['Any make',...CAT.map(m=>m.make)];
+  else{const m=catMake($('#cMake').value);all=m?['Any model',...m.models.map(x=>x.model)]:[]}
+  if(!q)return all;const a=all.filter(o=>lc(o).startsWith(q)),b=all.filter(o=>!lc(o).startsWith(q)&&lc(o).includes(q));return [...a,...b]}
+function showCombo(inp){const box=inp.nextElementSibling;if(!box)return;const o=comboOpts(inp).slice(0,40);
+  if(!o.length){box.hidden=true;return}box.innerHTML=o.map(x=>`<span class="copt" role="option" data-pick="${esc(x)}">${esc(x)}</span>`).join('');box.hidden=false}
+function pickCombo(inp,val){
+  if(/^Any (make|model)$/.test(val))val='';inp.value=val;inp.nextElementSibling.hidden=true;
+  if(inp.dataset.combo==='make'){const md=$('#cModel');if(md&&!catModel(val,md.value))md.value='';updForm();if(md&&val){md.focus();showCombo(md)}}else{const g=$('#cGen');if(g)g.value='';updForm()}}
+function fillSel(sel,opts,anyLabel){if(!sel)return;const want=sel.dataset.v!=null&&sel.dataset.v!==''?sel.dataset.v:sel.value;
+  sel.innerHTML=`<option value="">${anyLabel}</option>`+opts.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('');
+  sel.value=opts.some(o=>String(o[0])===String(want))?want:'';delete sel.dataset.v}
+function updForm(){
+  const list=curList(),E=S.editIdx!=null?(list.criteria||[])[S.editIdx]:null;
+  let gens=[],fam=null;
+  if(E&&E.gen&&S.gens[E.gen])gens=[S.gens[E.gen]];
+  else{const mk=$('#cMake'),md=$('#cModel');if(!mk)return;fam=catModel(mk.value,md.value);gens=fam?fam.gens:[];
+    if(md)md.placeholder=catMake(mk.value)?'Type or pick, or leave blank for any':'Pick a make first';
+    const row=$('#cGenRow'),gs=$('#cGen');
+    if(row&&gs){row.hidden=!(fam&&fam.gens.length>1);const keep=gs.value||(E&&E.gens&&E.gens.length===1?E.gens[0]:'');
+      gs.innerHTML='<option value="">Any generation</option>'+(fam?fam.gens.map(g=>`<option value="${esc(g.id)}">${esc((g.code||g.name)+' · '+(g.y[0]===g.y[1]?g.y[0]:g.y[0]+'–'+g.y[1]))}</option>`).join(''):'');gs.value=fam&&fam.gens.some(g=>g.id===keep)?keep:''}
+    const h=$('#cHint');if(h){const typed=md&&md.value.trim();h.hidden=!(typed&&!fam);h.innerHTML='rumbl doesn’t scan this model yet, so it may never find one. Request it under “Missing a car?” below.'}}
+  const gsel=$('#cGen')&&$('#cGen').value,span=gsel&&S.gens[gsel]?[S.gens[gsel]]:gens;
+  const y0=span.length?Math.min(...span.map(g=>g.y[0])):1950,y1=span.length?Math.max(...span.map(g=>g.y[1])):2027,ys=[];for(let y=y1;y>=y0;y--)ys.push([y,y]);
+  fillSel($('#cFrom'),ys.slice().reverse(),'Any year');fillSel($('#cTo'),ys,'Any year');
+  if(gsel&&S.gens[gsel]&&!$('#cFrom').value){$('#cFrom').value=S.gens[gsel].y[0];$('#cTo').value=S.gens[gsel].y[1]}
+  const bsel=$('#cBody');if(bsel){const ids=span.map(g=>g.id);const bs=span.length?[...new Set([...span.map(g=>g.body),...S.listings.filter(l=>ids.includes(l.gen)).map(l=>l.body)].filter(Boolean))]:BODIES;
+    fillSel(bsel,BODIES.filter(b=>bs.includes(b)).map(b=>[b,b]),'Any')}}
+document.addEventListener('input',e=>{const i=e.target;if(i.dataset&&i.dataset.combo){showCombo(i);if(i.dataset.combo==='make'){const md=$('#cModel');if(md&&md.value&&!catModel(i.value,md.value)&&catMake(i.value))md.value=''}updForm()}});
+document.addEventListener('focusin',e=>{const i=e.target;if(i.dataset&&i.dataset.combo)showCombo(i)});
+document.addEventListener('focusout',e=>{const i=e.target;if(i.dataset&&i.dataset.combo)setTimeout(()=>{const b=i.nextElementSibling;if(b&&document.activeElement!==i)b.hidden=true},150)});
+document.addEventListener('pointerdown',e=>{const o=e.target.closest&&e.target.closest('.copt');if(!o)return;e.preventDefault();const inp=o.parentElement.previousElementSibling;pickCombo(inp,o.dataset.pick)});
+document.addEventListener('keydown',e=>{const i=e.target;if(e.key==='Enter'&&i.dataset&&i.dataset.combo){const b=i.nextElementSibling,f=b&&!b.hidden&&b.querySelector('.copt');if(f){e.preventDefault();pickCombo(i,f.dataset.pick)}}});
+document.addEventListener('change',e=>{if(e.target.id==='cGen'){const g=S.gens[e.target.value];updForm();if(g){$('#cFrom').value=g.y[0];$('#cTo').value=g.y[1]}}});
 
 /* requests for missing generations: opened as GitHub issues, picked up by Claude at the next refresh */
 const REPO='https://github.com/benjaminbourassa72/rumbl.';
@@ -385,7 +432,7 @@ function drawOv(){
   const l=S.listings.find(x=>x.id===o.id);if(!l){closeOv();return}const g=S.gens[l.gen];
   const PH=photos(l),N=Math.max(1,PH.length);
   const slides=PH.map((u,i)=>`<div class="slide"><img src="${esc(sized(u,true))}" alt="Photo ${i+1}" ${i>1?'loading="lazy"':''} decoding="async"></div>`).join('');
-  const inList=list&&g&&(list.criteria||[]).some(c=>c.gen===g.id);
+  const inList=list&&g&&followsGen(list,g.id);
   $('#ov').innerHTML=`<div class="ov" role="dialog" aria-label="${esc(l.title)}"><div class="ovh"><b>${esc(l.title)}</b><button class="x" data-act="closeov" aria-label="Close">×</button></div>
   ${slides?`<div class="gal"><div class="slides" id="slides">${slides}</div>${N>1?`<button class="gnav p" data-act="gprev" aria-label="Previous photo">‹</button><button class="gnav n" data-act="gnext" aria-label="Next photo">›</button><span class="gcount" id="gcount">1 / ${N}</span>`:''}</div>`:''}
   <div class="wrap"><section class="sec"><div class="bigprice">${priceTxt(l)}</div><div class="badges">${badges(l)}</div>
@@ -400,7 +447,15 @@ function drawOv(){
   document.body.classList.add('lock');
   const sl=$('#slides');if(sl&&N>1)sl.addEventListener('scroll',()=>{const i=Math.round(sl.scrollLeft/sl.clientWidth);const c=$('#gcount');if(c)c.textContent=(i+1)+' / '+N},{passive:true});
 }
-function gstep(d){const sl=$('#slides');if(sl)sl.scrollTo({left:sl.scrollLeft+d*sl.clientWidth,behavior:'smooth'})}
+let GA=null;
+function gstep(d){const sl=$('#slides');if(!sl)return;const w=sl.clientWidth,n=sl.children.length;if(!w||!n)return;
+  const cur=GA?GA.to:Math.round(sl.scrollLeft/w),to=Math.max(0,Math.min(n-1,cur+d));if(to===cur)return;if(GA){cancelAnimationFrame(GA.raf);GA=null}
+  const from=sl.scrollLeft,target=to*w;
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches){sl.scrollLeft=target;return}
+  sl.style.scrollSnapType='none';const t0=performance.now(),D=260;GA={to};
+  const step=now=>{const p=Math.min(1,(now-t0)/D),e=1-Math.pow(1-p,3);sl.scrollLeft=from+(target-from)*e;
+    if(p<1)GA.raf=requestAnimationFrame(step);else{sl.scrollLeft=target;GA=null;requestAnimationFrame(()=>{sl.style.scrollSnapType=''})}};
+  GA.raf=requestAnimationFrame(step)}
 
 /* writes */
 const chains={};
@@ -408,8 +463,10 @@ function saveList(){LS.set('lists',S.lists)}
 function setFilter(k,v){const list=curList();list.filters=Object.assign({},filt(list),{[k]:v});render();saveList(list)}
 function updListing(id,patch){const st=Object.assign({},SRC.state[id]||{},patch);SRC.state[id]=st;merge();const y=window.scrollY;render();window.scrollTo(0,y);if(S.ov&&S.ov.id===id){const j=JUST;drawOv();JUST=j;markJust()}LS.set('state',SRC.state)}
 function addGen(gid){const list=curList(),g=S.gens[gid];if(!list||!g)return;const y=window.scrollY;
+  if(followsGen(list,gid)&&!(list.criteria||[]).some(c=>c.gen===gid)){toast('Already following through a '+(g.make)+' entry. Edit it in Watchlists');return}
   if((list.criteria||[]).some(c=>c.gen===gid)){const prev=list.criteria;list.criteria=prev.filter(c=>c.gen!==gid);render();window.scrollTo(0,y);if(S.ov)drawOv();saveList(list);
     toast('Unfollowed '+g.name,()=>{list.criteria=prev;render();if(S.ov)drawOv();saveList(list)});return}
+  if((list.skip||[]).includes(gid))list.skip=list.skip.filter(x=>x!==gid);
   list.criteria=[...(list.criteria||[]),{gen:gid,make:g.make,model:g.name,yFrom:g.y[0],yTo:g.y[1]}];render();window.scrollTo(0,y);if(S.ov){drawOv();markJust()}saveList(list);toast('Following '+g.name)}
 
 document.addEventListener('click',e=>{
@@ -458,8 +515,14 @@ document.addEventListener('click',e=>{
   else if(a==='cman'){t.setAttribute('aria-pressed',t.getAttribute('aria-pressed')!=='true');JUST=null;t.classList.remove('just');void t.offsetWidth;t.classList.add('just')}
   else if(a==='addcrit'){const E=S.editIdx!=null?(list.criteria||[])[S.editIdx]:null;let c;
     if(E&&E.gen)c=Object.assign({},E,{yFrom:+$('#cFrom').value||null,yTo:+$('#cTo').value||null,manual:$('#cMan').getAttribute('aria-pressed')==='true'});
-    else{const make=$('#cMake').value.trim(),model=$('#cModel').value.trim();if(!make&&!model){toast('Enter a make or model');return}
-      c={make:make||'Any',model,yFrom:+$('#cFrom').value||null,yTo:+$('#cTo').value||null,body:$('#cBody').value||null,manual:$('#cMan').getAttribute('aria-pressed')==='true',note:$('#cNote').value.trim()||null}}
+    else{const make=$('#cMake').value.trim(),model=$('#cModel').value.trim();if(!make&&!model){toast('Pick a make or model');return}
+      const yFrom=+$('#cFrom').value||null,yTo=+$('#cTo').value||null,body=$('#cBody').value||null,manual=$('#cMan').getAttribute('aria-pressed')==='true',note=$('#cNote').value.trim()||null;
+      if(yFrom&&yTo&&yFrom>yTo){toast('“Year from” is after “Year to”');return}
+      const fam=catModel(make,model),gsel=$('#cGen')&&$('#cGen').value;
+      if(fam){const gens=(gsel?fam.gens.filter(g=>g.id===gsel):fam.gens).filter(g=>(!yFrom||yFrom<=g.y[1])&&(!yTo||yTo>=g.y[0])).map(g=>g.id);
+        if(!gens.length){toast('No '+fam.model+' generation covers those years');return}
+        const m=catMake(make).make;c={make:m,model:fam.model,gens,yFrom,yTo,body,manual,note}}
+      else{const m=catMake(make);c={make:m?m.make:(make||'Any'),model,yFrom,yTo,body,manual,note}}}
     if(S.editIdx!=null){list.criteria=(list.criteria||[]).map((x,i)=>i===S.editIdx?c:x);S.editIdx=null;toast('Saved')}else{list.criteria=[...(list.criteria||[]),c];toast('Added')}
     render();saveList(list)}
   else if(a==='newlist'){$('#main').innerHTML=`<section class="sheet"><h2 style="margin:0">New watchlist</h2><label>Name<input type="text" id="nlName" placeholder="e.g. Dad, Jack, Winter beater"></label><div><button class="btn pri" data-act="createlist">Create</button></div></section>`;const i=$('#nlName');i&&i.focus()}
@@ -487,6 +550,7 @@ document.addEventListener('change',e=>{const t=e.target;if(t.id==='sort'){S.sort
 document.addEventListener('error',e=>{if(e.target&&e.target.tagName==='IMG')e.target.remove()},true);
 
 fetch('data/listings.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){SRC.file=a;merge();render()}}).catch(()=>{});
+fetch('data/catalog.json').then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){CAT=a;if(S.tab==='lists')updForm()}}).catch(()=>{});
 fetch('data/gens.json').then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){const o={};for(const g of a)if(g&&typeof g.id==='string')o[g.id]=g;S.gens=o;render();if(S.ov)drawOv()}}).catch(()=>{});
 render();
 S.loaded=true;SRC.state=LS.get('state',{});
