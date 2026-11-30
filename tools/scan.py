@@ -254,14 +254,27 @@ for it in items:
     it["score"] = round(it["score"] + value_adj(it, MED.get(it["gen"])), 1)
     if it.get("price") and MED.get(it["gen"]): it["vs"] = round(it["price"] / MED[it["gen"]], 2)
 
-# dedupe cross-posted cars (same year/make, km within 100, same price)
-seen = {}
-for it in sorted(items, key=lambda x: (x["src"] != "Kijiji")):
-    key = (it["year"], it["make"].lower()[:4], (it["km"] or 0)//200, it["price"])
-    if it["km"] and key in seen:
-        seen[key]["src2"] = it["src"]; seen[key].setdefault("alt", it["url"]); continue
-    seen.setdefault(key if it["km"] else it["id"], it)
-items = list(seen.values())
+# dedupe cross-posted cars: same generation + year, and either km within 1,500 with price within 4%,
+# or (no km on one side) the same price and city. Keep the Kijiji copy as primary and link the other.
+def same_car(a, b):
+    if a["gen"] != b["gen"] or a["year"] != b["year"] or a["src"] == b["src"]: return False
+    pa, pb = a.get("price"), b.get("price")
+    close_price = pa and pb and abs(pa - pb) <= max(500, 0.04 * max(pa, pb))
+    if a.get("km") and b.get("km"):
+        return abs(a["km"] - b["km"]) <= 1500 and bool(close_price)
+    return bool(pa and pa == pb and (a.get("city") or "").lower()[:6] == (b.get("city") or "").lower()[:6])
+kept = []
+for it in sorted(items, key=lambda x: (x["src"] != "Kijiji", -(len(x.get("imgs") or [])))):
+    dup = next((k for k in kept if same_car(k, it)), None)
+    if dup:
+        dup["src2"] = it["src"]; dup.setdefault("alt", it["url"])
+        if len(it.get("imgs") or []) > len(dup.get("imgs") or []): dup["imgs"] = it["imgs"]
+        if len(strip_html(it.get("desc") or "")) > len(strip_html(dup.get("desc") or "")): dup["desc"] = it["desc"]
+        if it.get("posted") and (not dup.get("posted") or it["posted"] < dup["posted"]): dup["posted"] = it["posted"]
+        continue
+    kept.append(it)
+print("cross-posts merged", len(items) - len(kept), flush=True)
+items = kept
 
 # cap per generation, best first
 bygen = {}; nexp = {}

@@ -28,7 +28,7 @@ header{position:sticky;top:0;z-index:5;background:var(--blue);color:#fff;box-sha
 h1{font:700 34px/1 "Barlow Condensed",sans-serif;margin:0;letter-spacing:.5px;text-transform:lowercase}h1 .dot{color:var(--yel)}
 .status{margin-left:auto;font-size:13px;opacity:.85;text-align:right}
 .refresh{background:var(--yel);color:#111;border:0;border-radius:10px;padding:10px 14px;font-weight:600;min-height:44px}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 10px;scrollbar-width:none}
+.chips[hidden]{display:none}.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 10px;scrollbar-width:none}
 .chip{flex:none;border:1.5px solid #ffffff66;background:transparent;color:#fff;border-radius:999px;padding:8px 14px;min-height:40px;font-weight:600;white-space:nowrap}
 .chip[aria-pressed=true]{background:#fff;color:var(--blue);border-color:#fff}
 .chip small{opacity:.7;margin-left:4px}
@@ -95,6 +95,9 @@ h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:16px 0 4px}
 .note{font-size:13px;color:var(--mute)}
 .combo{position:relative;display:block}.clist{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;max-height:260px;overflow-y:auto;background:var(--card);border:1.5px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003;display:block;padding:4px}
 .clist[hidden]{display:none}.copt{display:block;padding:9px 12px;border-radius:8px;cursor:pointer;font-weight:500}.copt:hover{background:var(--blue2)}
+.daily{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-radius:14px;padding:12px 14px;margin:0 0 12px;background:var(--yel);color:#111;cursor:pointer;font:inherit}
+.daily b{font:700 20px "Barlow Condensed",sans-serif}.daily span{font-size:14px}.daily .chev{margin-left:auto;font-size:26px}
+.dailyv{margin-bottom:18px;padding-bottom:12px;border-bottom:2px solid var(--line)}.dailyv .dh{display:flex;justify-content:space-between;align-items:center}
 .reqs{display:grid;gap:8px}.tokbox summary{cursor:pointer;font-weight:600}.tokbox ol{padding-left:18px;margin:8px 0}.reqrow{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--blue2);padding-top:8px}.count .ic{margin-left:8px}
 .hidnote{display:flex;gap:12px;align-items:center;justify-content:space-between;border:1px dashed var(--mute);border-radius:12px;padding:10px 12px;margin:0 0 12px}.hidnote .btn{flex:none}
 .b.ripe{background:#f28c28;color:#111}.b.hidm{background:transparent;border:1px dashed var(--mute);color:var(--mute)}
@@ -156,7 +159,7 @@ button,.card,.crit{-webkit-tap-highlight-color:transparent;touch-action:manipula
 <header>
   <div class="wrap">
     <div class="top"><h1>rumbl<span class="dot">.</span></h1><div class="status" id="status">Loading…</div><button class="refresh" id="refreshBtn">Refresh</button></div>
-    <div class="chips" id="chips" role="toolbar" aria-label="Watchlists"></div>
+    <div class="chips" id="chips" role="toolbar" aria-label="Watchlists" hidden></div>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" data-tab="following">Following</button>
       <button class="tab" role="tab" data-tab="explore">Explore</button>
@@ -262,13 +265,13 @@ function metaBits(l){return [l.km!=null?Math.round(l.km).toLocaleString('en-CA')
 function card(l,mode,list){
   const g=S.gens[l.gen];
   const p0=photos(l)[0],img=p0?`<img class="th" src="${esc(sized(p0,false))}" alt="" loading="lazy" decoding="async">`:'';
-  const why=g?g.why:l.why;
+  const why=mode==='daily'&&l.why?l.why:(g?g.why:l.why);
   return `<article class="card" data-open="${esc(l.id)}" tabindex="0" role="button" aria-label="Preview ${esc(l.title)}"><div class="pic">${img}<span class="src">${esc(l.source||'')}</span>${photos(l).length>1?`<span class="cnt">${photos(l).length} photos</span>`:''}</div>
   <div class="body"><h3 class="ttl">${esc(l.title||[l.year,l.make,l.model].join(' '))}</h3>
   <div class="price">${priceTxt(l)}</div><div class="meta">${metaBits(l).map(esc).join(' · ')}</div><div class="badges">${badges(l)}</div>
   ${g?`<div class="genp">${esc(g.name)} · ${esc(g.code)}</div>`:''}
-  ${mode==='explore'&&why?`<div class="why">${esc(why)}</div>`:''}
-  <div class="acts">${mode==='explore'&&g?(followsGen(list,g.id)?`<button class="btn pri following" data-act="addgen" data-g="${esc(g.id)}">✓ Following</button>`:`<button class="btn pri" data-act="addgen" data-g="${esc(g.id)}">+ Follow this generation</button>`):''}
+  ${(mode==='explore'||mode==='daily')&&why?`<div class="why">${esc(why)}</div>`:''}
+  <div class="acts">${(mode==='explore'||mode==='daily')&&g?(followsGen(list,g.id)?`<button class="btn pri following" data-act="addgen" data-g="${esc(g.id)}">✓ Following</button>`:`<button class="btn pri" data-act="addgen" data-g="${esc(g.id)}">+ Follow this generation</button>`):''}
   <button class="ic" data-act="star" data-id="${esc(l.id)}" aria-pressed="${!!l.starred}">★ Save</button>
   <button class="ic" data-act="hide" data-id="${esc(l.id)}">Hide</button>${mode==='explore'&&g?`<button class="ic" data-act="skipgen" data-g="${esc(g.id)}">Hide all ${esc(g.name)}</button>`:''}</div></div></article>`;
 }
@@ -307,12 +310,13 @@ function renderInner(){
   const hit=l=>{const g=S.gens[l.gen]||{};const h=nrm([l.title,l.make,l.model,l.trim,g.name,g.code,l.orig].join(' '));const whole=qn(Q.toLowerCase());return h.includes(whole)||(qs.length>1&&qs.every(w=>w.length>1&&h.includes(qn(w))))};
   const hid=l=>hiddenFor(l,list);
   const all=qs.length?S.listings.filter(l=>passes(l,filt(list))&&hit(l)):null,hidHits=all?all.filter(hid):[];
-  const items=sorted(all?(REVEAL?all:all.filter(l=>!hid(l))):(S.tab==='explore'?explore(list):following(list)));S.items=items;
+  let items=sorted(all?(REVEAL?all:all.filter(l=>!hid(l))):(S.tab==='explore'?explore(list):following(list)));
+  if(S.tab==='explore'&&!all&&S.sort==='best')items=diversify(items);S.items=items;
   const hidNames=[...new Set(hidHits.map(l=>S.gens[l.gen]?S.gens[l.gen].name:l.gen))].join(', '),mb=(hidHits.length*30/1024);
   const hidBox=hidHits.length?(REVEAL?`<div class="hidnote"><div><b>Showing ${hidHits.length} car${hidHits.length===1?'':'s'} from models you hid</b> (${esc(hidNames)}). They’re marked “Hidden model”.</div><button class="btn" data-act="reveal" data-v="0">Hide them again</button></div>`
     :`<div class="hidnote"><div><b>${hidHits.length} more car${hidHits.length===1?'':'s'} hidden</b> because you hid ${esc(hidNames)} on ${esc(list.name)}.<br><span class="note">Showing them loads their photos as you scroll, about ${mb<1?Math.max(1,Math.round(mb*1024))+' KB':mb.toFixed(1)+' MB'} if you scroll through all of them. They stay hidden from Explore.</span></div><button class="btn" data-act="reveal" data-v="1">Show them</button></div>`):'';
   main.innerHTML=`${filterSheet(list)}<div class="bar"><span class="count">${qs.length?items.length+' result'+(items.length===1?'':'s')+' for “'+esc(Q.trim())+'” across all listings <button class="ic" data-act="reqfromq">Missing a car? Request it</button>':items.length+' '+(S.tab==='explore'?'suggestions':'matches')}</span></div>
-  ${hidBox}${S.tab==='explore'&&!qs.length?`<p class="note">Cars Claude thinks fit <b>${esc(list.name)}</b>, with rare, undervalued and clean stock cars ranked first. Tap any car to preview it.</p>`:''}
+  ${hidBox}${S.tab==='explore'&&!qs.length?dailyBox(list):''}${S.tab==='explore'&&!qs.length?`<p class="note">Cars Claude thinks fit <b>${esc(list.name)}</b>, with rare, undervalued and clean stock cars ranked first. Tap any car to preview it.</p>`:''}
   <div class="feed" id="feed">${items.length?items.slice(0,S.limit).map(l=>card(l,S.tab,list)).join('')+moreTail(items):`<div class="empty">${S.listings.length?'Nothing matches these filters. Try a wider distance or fewer filters.':'No listings yet. Tap Refresh to ask Claude for a scan.'}</div>`}</div>`;
 }
 const moreTail=items=>items.length>S.limit?'<div id="more" class="note" style="text-align:center;padding:16px">Loading more…</div>':`<div class="empty" style="padding:20px">That’s every car from the latest scan. Ask Claude to refresh for more.</div>`;
@@ -331,7 +335,7 @@ function listsView(list){
     <span class="cbtns">${g?`<button class="ic" data-act="geninfo" data-g="${esc(g.id)}">About</button>`:''}<button class="ic" data-act="editcrit" data-i="${i}">Edit</button></span></div>
     ${OPEN.has(i)?`<div class="feed sub">${sorted(rowL).map(l=>card(l,'following',list)).join('')}</div>`:''}`};
   const crit=critGroups(list).map(G=>G.items.length===1?one(G.items[0].c,G.items[0].i):grpRow(list,G)).join('');
-  return `<h2>${esc(list.name)}</h2><label>Watchlist name<input type="text" id="lname" value="${esc(list.name)}"></label>
+  return `
   <h2>Cars you’re following</h2>${crit||'<p class="note">No cars yet. Add one below, or tap “Follow this generation” on an Explore pick.</p>'}
   <section class="sheet" id="critForm"><b>${E?'Edit '+esc(E.gen&&S.gens[E.gen]?S.gens[E.gen].name:[E.make,E.model].filter(Boolean).join(' ')):'Add a car'}</b>
   ${E&&E.gen?'<p class="note" style="margin:0">This follows a generation. Narrow or widen the years below.</p>':`<div class="row"><label>Make<span class="combo"><input type="text" id="cMake" data-combo="make" autocomplete="off" autocapitalize="words" value="${esc(E&&E.make&&E.make!=='Any'?E.make:'')}" placeholder="Type or pick, e.g. Toyota"><span class="clist" hidden></span></span></label>
@@ -344,9 +348,17 @@ function listsView(list){
   <section class="sheet"><b>Hidden from Explore</b>${(list.skip||[]).length?`<p class="note" style="margin:0">Tap one to bring it back.</p><div class="opts">${list.skip.map(id=>`<button class="opt" data-act="unskip" data-g="${esc(id)}">${esc(S.gens[id]?S.gens[id].name:id)} ✕</button>`).join('')}</div>`:'<p class="note" style="margin:0">Nothing hidden. Tap “Hide all …” on an Explore pick to stop seeing that model, and its photos won’t load.</p>'}</section>
   <section class="sheet"><b>Move watchlists to another device</b><p class="note" style="margin:0">Watchlists, saved and hidden cars live on this device. Copy them here and paste them on your other phone or laptop.</p>
   <div class="opts"><button class="btn" data-act="exportls">Copy my data</button><button class="btn" data-act="importshow">Paste data</button></div><div id="impbox"></div></section>
-  <p><button class="btn warn" data-act="dellist">${S.confirmDel?'Tap again to delete '+esc(list.name):'Delete this watchlist'}</button></p>`;
+`;
 }
 
+/* today's picks (the daily email's cars) */
+function dailyBox(list){const d=S.daily;if(!d)return'';const L=d.picks.map(p=>S.listings.find(l=>l.id===p.id)).filter(Boolean);if(!L.length)return'';
+  if(!S.showDaily)return `<button class="daily" data-act="daily" data-v="1"><b>Today’s picks</b><span>${L.length} cool cars listed in the last day · ${esc(d.date||'')}</span><span class="chev">›</span></button>`;
+  return `<section class="dailyv"><div class="dh"><h2 style="margin:0">Today’s picks</h2><button class="ic" data-act="daily" data-v="0">Close</button></div><p class="note" style="margin:0 0 8px">${esc(d.date||'')} · new in the last 24 hours, picked for being cool, at a mix of prices.</p>
+  <div class="feed">${d.picks.map(p=>{const l=S.listings.find(x=>x.id===p.id);return l?card(Object.assign({},l,{why:p.why}),'daily',list):''}).join('')}</div></section>`}
+/* Explore: round-robin across models so the feed shows many different makes/models before repeating one */
+function diversify(a){const by=new Map();for(const l of a){const f=famOf(l.gen);const k=f?f.make+'|'+f.model:(l.gen||l.make+'|'+l.model);if(!by.has(k))by.set(k,[]);by.get(k).push(l)}
+  const qs=[...by.values()],out=[];for(let r=0;out.length<a.length;r++)for(const q of qs)if(q[r])out.push(q[r]);return out}
 /* watchlist rows grouped by model (e.g. all your F-150 generations under one "Ford F-150" row) */
 const OPENG=new Set(),GSEL={};
 function famOf(gid){for(const m of CAT)for(const md of m.models)if(md.gens.some(g=>g.id===gid))return {make:m.make,model:md.model};return null}
@@ -465,7 +477,7 @@ function drawOv(){
   ${(l.flags||[]).includes('Ripe')?`<dt>Ripe</dt><dd>A good example that’s been listed ${l.days} days at about ${Math.round((l.vs-1)*100)}% above similar cars. The seller may be open to an offer.</dd>`:''}<dt>Listed on</dt><dd>${esc(l.source||'')}${l.posted?' · posted '+ago(l.posted):''}</dd>${l.orig&&l.orig!==l.title?`<dt>Seller’s title</dt><dd>${esc(l.orig)}</dd>`:''}</dl>
   <div class="acts">${g?(inList?`<button class="btn pri following" data-act="addgen" data-g="${esc(g.id)}">✓ Following ${esc(g.name)}</button>`:`<button class="btn pri" data-act="addgen" data-g="${esc(g.id)}">+ Follow ${esc(g.name)} on ${esc(list?list.name:'')}</button>`):''}
   <button class="ic" data-act="star" data-id="${esc(l.id)}" aria-pressed="${!!l.starred}">★ Save</button><button class="ic" data-act="hide" data-id="${esc(l.id)}">Hide</button>${g&&!inList?`<button class="ic" data-act="skipgen" data-g="${esc(g.id)}">Hide all ${esc(g.name)} from Explore</button>`:''}
-  ${okUrl(l.url)?`<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">Open original ↗</a>`:''}${okUrl(l.alt)?`<a class="btn" href="${esc(l.alt)}" target="_blank" rel="noopener">Also listed ↗</a>`:''}</div></section>
+  ${[l.url,l.alt].filter(okUrl).map(u=>`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Open on ${/kijiji/.test(u)?'Kijiji':/autotrader/.test(u)?'AutoTrader':'site'} ↗</a>`).join('')}</div></section>
   ${l.desc?`<section class="sec"><h3>Seller’s description</h3><div class="desc clip" id="desc">${esc(l.desc)}</div><button class="ic" data-act="moredesc" style="justify-self:start">Show full description</button></section>`:''}
   ${genSections(g)}</div></div>`;
   document.body.classList.add('lock');
@@ -524,6 +536,7 @@ document.addEventListener('click',e=>{
   else if(a==='gsel'){const k=t.dataset.k,y=window.scrollY;GSEL[k]=t.dataset.i===''?null:+t.dataset.i;render();window.scrollTo(0,y)}
   else if(a==='showcrit'){const i=+t.dataset.i,y=window.scrollY;OPEN.has(i)?OPEN.delete(i):OPEN.add(i);render();window.scrollTo(0,y)}
   else if(a==='addgen')addGen(t.dataset.g);
+  else if(a==='daily'){S.showDaily=t.dataset.v==='1';render();if(S.showDaily)window.scrollTo(0,0)}
   else if(a==='reqfromq'){const w=Q.trim().split(/\s+/);S.reqPre={make:w[0]||'',model:w.slice(1).join(' ')};POS[posKey()]={y:window.scrollY,limit:S.limit};S.tab='lists';closeOv();render();
     document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab==='lists'));requestAnimationFrame(()=>{const f=$('#reqForm');f&&f.scrollIntoView({behavior:'smooth',block:'center'})})}
   else if(a==='reqsend'){const make=$('#rqMake').value.trim(),model=$('#rqModel').value.trim(),years=$('#rqYears').value.trim(),note=$('#rqNote').value.trim();
@@ -590,14 +603,22 @@ document.addEventListener('change',e=>{const t=e.target;if(t.id==='sort'){S.sort
   tb.addEventListener('click',()=>{window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})})}
 document.addEventListener('error',e=>{if(e.target&&e.target.tagName==='IMG')e.target.remove()},true);
 
-fetch('data/listings.json?t='+Date.now(),{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){SRC.file=a;merge();render()}}).catch(()=>{});
+fetch('data/listings.json?t='+Date.now(),{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){SRC.file=a;merge();render();route()}}).catch(()=>{});
+fetch('data/daily.json?t='+Date.now(),{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&Array.isArray(d.picks)){S.daily=d;render();route()}}).catch(()=>{});
+/* links from the daily email: #l=<listing id> opens that car, #daily opens today's picks */
+function route(){const h=decodeURIComponent(location.hash||'');
+  if(h.startsWith('#l=')){const id=h.slice(3);if(S.listings.some(l=>l.id===id)){openListing(id);history.replaceState(null,'',location.pathname+location.search)}}
+  else if(h==='#daily'&&S.daily&&S.listings.length){S.tab='explore';S.showDaily=true;history.replaceState(null,'',location.pathname+location.search);render();window.scrollTo(0,0)}}
+window.addEventListener('hashchange',route);
 fetch('data/catalog.json').then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){CAT=a;if(S.tab==='lists')updForm()}}).catch(()=>{});
 fetch('data/gens.json').then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){const o={};for(const g of a)if(g&&typeof g.id==='string')o[g.id]=g;S.gens=o;render();if(S.ov)drawOv();syncFollows()}}).catch(()=>{});
 render();
 S.loaded=true;SRC.state=LS.get('state',{});
-{const saved=LS.get('lists',null);if(Array.isArray(saved)&&saved.length){S.lists=saved;render()}
- else fetch('data/seed.json').then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){S.lists=a;saveList();render()}}).catch(()=>{})}
-const APPV='11';
+/* one watchlist for now: keep Ben's (the others were removed on request) */
+const onlyMine=a=>{const m=a.find(l=>l.id==='ben')||a[0];return m?[m]:[]};
+{const saved=LS.get('lists',null);if(Array.isArray(saved)&&saved.length){S.lists=onlyMine(saved);S.cur=S.lists[0]&&S.lists[0].id;if(saved.length>1)LS.set('lists',S.lists);render()}
+ else fetch('data/seed.json').then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){S.lists=onlyMine(a);S.cur=S.lists[0]&&S.lists[0].id;saveList();render()}}).catch(()=>{})}
+const APPV='12';
 fetch('data/meta.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(m=>{
   if(m&&m.app&&m.app!==APPV){let tried='';try{tried=sessionStorage.getItem('rumbl-v')||''}catch(_){}
     if(tried!==m.app){try{sessionStorage.setItem('rumbl-v',m.app)}catch(_){}location.replace(location.pathname+'?v='+m.app);return}}
