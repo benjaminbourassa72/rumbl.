@@ -90,6 +90,8 @@ input[type=number],input[type=text],select.f{border:1.5px solid var(--line);back
 .crit.editing{background:var(--blue2);border-radius:10px;padding-inline:8px}
 h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:16px 0 4px}
 .note{font-size:13px;color:var(--mute)}
+.hidnote{display:flex;gap:12px;align-items:center;justify-content:space-between;border:1px dashed var(--mute);border-radius:12px;padding:10px 12px;margin:0 0 12px}.hidnote .btn{flex:none}
+.b.hidm{background:transparent;border:1px dashed var(--mute);color:var(--mute)}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px) scale(.96);background:#111;color:#fff;border-radius:14px;padding:10px 12px 10px 16px;font-size:15px;opacity:0;transition:opacity .2s,transform .35s cubic-bezier(.34,1.56,.64,1);pointer-events:none;z-index:30;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px #0004}
 .toast.on{opacity:1;transform:translate(-50%,0) scale(1);pointer-events:auto}
 .toast button{background:var(--yel);color:#111;border:0;border-radius:9px;padding:6px 12px;font-weight:700;min-height:36px}
@@ -173,7 +175,7 @@ const PRICES=[5000,7500,10000,15000,20000,25000,30000,40000,50000,75000,100000];
 const KMS=[50000,100000,150000,200000,250000,300000,400000];
 const DEF={maxPrice:null,maxKm:null,dist:'any',manual:false,bodies:[],clean:false,auctions:true,newOnly:false,hideMod:false};
 const TIER={gem:'Hidden gem',icon:'Icon',fun:'Fun pick'};
-const OPEN=new Set();let Q='';
+const OPEN=new Set();let Q='',REVEAL=false;
 const POS={};const posKey=()=>S.tab+'|'+(S.cur||'');
 const S={lists:[],listings:[],gens:{},meta:null,cur:null,tab:'following',sort:'best',limit:PAGE,editIdx:null,items:[],confirmDel:false,loaded:false,ov:null};
 const SRC={file:[],db:[],state:{}};
@@ -244,7 +246,7 @@ function genFor(c){if(c.gen)return S.gens[c.gen];const mk=nrm(c.make),md=lc(c.mo
 
 /* cards */
 function priceTxt(l){if(l.price==null)return 'Price n/a';return l.currency==='USD'?`US${money(l.price)} <small>≈ ${money(cad(l))} CAD</small>`:money(l.price)}
-function badges(l){const g=S.gens[l.gen];return [isNew(l)?'<span class="b new">NEW</span>':'',g&&g.tier==='gem'?'<span class="b gem">Hidden gem</span>':'',lc(l.trans)==='manual'?'<span class="b man">Manual</span>':(l.trans?`<span class="b">${esc(l.trans)}</span>`:''),(l.flags||[]).includes('Stock / clean')?'<span class="b stock">Stock / clean</span>':'',isMod(l)?'<span class="b mod">Modified</span>':'',l.body?`<span class="b">${esc(l.body)}</span>`:'',l.auction?`<span class="b">Auction${l.auctionEnds?' · ends '+esc(l.auctionEnds):''}</span>`:'',/rebuilt|salvage|parts|project/.test(lc(l.titleStatus))?`<span class="b bad">${esc(l.titleStatus)}</span>`:''].join('')}
+function badges(l){const g=S.gens[l.gen],cl=curList();return [cl&&skipped(l,cl)&&!matches(l,cl)?'<span class="b hidm">Hidden model</span>':'',isNew(l)?'<span class="b new">NEW</span>':'',g&&g.tier==='gem'?'<span class="b gem">Hidden gem</span>':'',lc(l.trans)==='manual'?'<span class="b man">Manual</span>':(l.trans?`<span class="b">${esc(l.trans)}</span>`:''),(l.flags||[]).includes('Stock / clean')?'<span class="b stock">Stock / clean</span>':'',isMod(l)?'<span class="b mod">Modified</span>':'',l.body?`<span class="b">${esc(l.body)}</span>`:'',l.auction?`<span class="b">Auction${l.auctionEnds?' · ends '+esc(l.auctionEnds):''}</span>`:'',/rebuilt|salvage|parts|project/.test(lc(l.titleStatus))?`<span class="b bad">${esc(l.titleStatus)}</span>`:''].join('')}
 function metaBits(l){return [l.km!=null?Math.round(l.km).toLocaleString('en-CA')+' km':null,[l.city,l.prov].filter(Boolean).join(', ')||null,l.distKm!=null?Math.round(l.distKm)+' km away':null].filter(Boolean)}
 function card(l,mode,list){
   const g=S.gens[l.gen];
@@ -292,9 +294,14 @@ function renderInner(){
   if(S.tab==='lists'){main.innerHTML=listsView(list);return}
   const qs=Q.trim().toLowerCase().split(/\s+/).filter(Boolean),qn=w=>w.replace(/[^a-z0-9]/g,'');
   const hit=l=>{const g=S.gens[l.gen]||{};const h=nrm([l.title,l.make,l.model,l.trim,g.name,g.code,l.orig].join(' '));const whole=qn(Q.toLowerCase());return h.includes(whole)||(qs.length>1&&qs.every(w=>w.length>1&&h.includes(qn(w))))};
-  const items=sorted(qs.length?S.listings.filter(l=>passes(l,filt(list))&&hit(l)):(S.tab==='explore'?explore(list):following(list)));S.items=items;
+  const hid=l=>skipped(l,list)&&!matches(l,list);
+  const all=qs.length?S.listings.filter(l=>passes(l,filt(list))&&hit(l)):null,hidHits=all?all.filter(hid):[];
+  const items=sorted(all?(REVEAL?all:all.filter(l=>!hid(l))):(S.tab==='explore'?explore(list):following(list)));S.items=items;
+  const hidNames=[...new Set(hidHits.map(l=>S.gens[l.gen]?S.gens[l.gen].name:l.gen))].join(', '),mb=(hidHits.length*30/1024);
+  const hidBox=hidHits.length?(REVEAL?`<div class="hidnote"><div><b>Showing ${hidHits.length} car${hidHits.length===1?'':'s'} from models you hid</b> (${esc(hidNames)}). They’re marked “Hidden model”.</div><button class="btn" data-act="reveal" data-v="0">Hide them again</button></div>`
+    :`<div class="hidnote"><div><b>${hidHits.length} more car${hidHits.length===1?'':'s'} hidden</b> because you hid ${esc(hidNames)} on ${esc(list.name)}.<br><span class="note">Showing them loads their photos as you scroll, about ${mb<1?Math.max(1,Math.round(mb*1024))+' KB':mb.toFixed(1)+' MB'} if you scroll through all of them. They stay hidden from Explore.</span></div><button class="btn" data-act="reveal" data-v="1">Show them</button></div>`):'';
   main.innerHTML=`${filterSheet(list)}<div class="bar"><span class="count">${qs.length?items.length+' result'+(items.length===1?'':'s')+' for “'+esc(Q.trim())+'” across all listings':items.length+' '+(S.tab==='explore'?'suggestions':'matches')}</span></div>
-  ${S.tab==='explore'&&!qs.length?`<p class="note">Cars Claude thinks fit <b>${esc(list.name)}</b>, with rare, undervalued and clean stock cars ranked first. Tap any car to preview it.</p>`:''}
+  ${hidBox}${S.tab==='explore'&&!qs.length?`<p class="note">Cars Claude thinks fit <b>${esc(list.name)}</b>, with rare, undervalued and clean stock cars ranked first. Tap any car to preview it.</p>`:''}
   <div class="feed" id="feed">${items.length?items.slice(0,S.limit).map(l=>card(l,S.tab,list)).join('')+moreTail(items):`<div class="empty">${S.listings.length?'Nothing matches these filters. Try a wider distance or fewer filters.':'No listings yet. Tap Refresh to ask Claude for a scan.'}</div>`}</div>`;
 }
 const moreTail=items=>items.length>S.limit?'<div id="more" class="note" style="text-align:center;padding:16px">Loading more…</div>':`<div class="empty" style="padding:20px">That’s every car from the latest scan. Ask Claude to refresh for more.</div>`;
@@ -398,6 +405,7 @@ document.addEventListener('click',e=>{
   else if(a==='geninfo')openGen(t.dataset.g);
   else if(a==='showcrit'){const i=+t.dataset.i,y=window.scrollY;OPEN.has(i)?OPEN.delete(i):OPEN.add(i);render();window.scrollTo(0,y)}
   else if(a==='addgen')addGen(t.dataset.g);
+  else if(a==='reveal'){REVEAL=t.dataset.v==='1';S.limit=PAGE;render();window.scrollTo(0,0)}
   else if(a==='skipgen'||a==='unskip'){const list=curList(),gid=t.dataset.g,g=S.gens[gid];if(!list)return;const prev=list.skip||[],y=window.scrollY;
     list.skip=a==='skipgen'?[...new Set([...prev,gid])]:prev.filter(x=>x!==gid);saveList(list);if(S.ov&&a==='skipgen')closeOv();render();window.scrollTo(0,y);
     toast((a==='skipgen'?'Hid ':'Showing ')+(g?g.name:'model')+(a==='skipgen'?' from Explore':' again'),()=>{list.skip=prev;saveList(list);render()})}
@@ -430,8 +438,8 @@ $('#refreshBtn').addEventListener('click',()=>{closeOv();$('#main').innerHTML=`<
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='lname'){clearTimeout(t._d);t._d=setTimeout(()=>{const list=curList();list.name=t.value.trim()||list.name;saveList(list);$('#chips').innerHTML=chipsHtml()},600)}});
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='sort'){S.sort=t.value;S.limit=PAGE;render()}else if(t.dataset.f==='dist'){S.limit=PAGE;setFilter('dist',t.value)}else if(t.dataset.f==='maxPrice'||t.dataset.f==='maxKm'){S.limit=PAGE;setFilter(t.dataset.f,+t.value||null)}});
 {const qi=$('#q'),qc=$('#qclear');let qt;
-  qi.addEventListener('input',()=>{clearTimeout(qt);qc.hidden=!qi.value;qt=setTimeout(()=>{Q=qi.value;S.limit=PAGE;render();window.scrollTo(0,0)},180)});
-  qc.addEventListener('click',()=>{qi.value='';qc.hidden=true;Q='';S.limit=PAGE;render();qi.focus()});
+  qi.addEventListener('input',()=>{clearTimeout(qt);qc.hidden=!qi.value;qt=setTimeout(()=>{Q=qi.value;REVEAL=false;S.limit=PAGE;render();window.scrollTo(0,0)},180)});
+  qc.addEventListener('click',()=>{qi.value='';qc.hidden=true;Q='';REVEAL=false;S.limit=PAGE;render();qi.focus()});
   qi.addEventListener('keydown',e=>{if(e.key==='Enter')qi.blur()})}
 {const tb=$('#totop');let mx=-1,my=-1,hv=null,raf=0;
   const hov=()=>{raf=0;const el=mx<0?null:document.elementFromPoint(mx,my);const c=el&&!S.ov?el.closest('.card'):null;if(c!==hv){hv&&hv.classList.remove('hov');c&&c.classList.add('hov');hv=c}};
