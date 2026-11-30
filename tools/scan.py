@@ -153,7 +153,26 @@ def keep(it):
 
 # ---------- run ----------
 import os, statistics
-PAGES = int(os.environ.get("PAGES", "5")); CAP = int(os.environ.get("CAP", "25")); PRE = int(os.environ.get("PRE", "45"))
+# Followed generations (from the app's "rumbl: followed cars" issue + seeded watchlists) get the deep scan; others a light one.
+PAGES_F, PAGES_O = int(os.environ.get("PAGES_F", "5")), int(os.environ.get("PAGES_O", "2"))
+CAP_F, CAP_O = int(os.environ.get("CAP_F", "25")), int(os.environ.get("CAP_O", "10"))
+PRE_F, PRE_O = 45, 20
+EXP = 60000            # first-car budget: listings above this are rare in rumbl
+EXP_F, EXP_O = 5, 1    # max listings over EXP per generation (followed / not followed)
+FOLLOW = set()
+try:
+    seed = json.load(open(os.path.join(os.path.dirname(os.path.abspath(GENS)), "seed.json")))
+    FOLLOW |= {c["gen"] for l in seed for c in l.get("criteria", []) if c.get("gen")}
+except Exception: pass
+try:
+    iss = json.loads(curl("https://api.github.com/repos/benjaminbourassa72/rumbl./issues?state=open&per_page=100"))
+    for i in iss:
+        if i.get("title") == "rumbl: followed cars":
+            m = re.search(r"```json\s*(\{.*?\})\s*```", i.get("body") or "", re.S)
+            if m: FOLLOW |= set(json.loads(m.group(1)).get("gens", []))
+except Exception as e: print("follow issue unreadable", e)
+print("followed gens", len(FOLLOW), flush=True)
+fol = lambda gid: gid in FOLLOW
 NOWY = 2026.9
 def kmy(it):
     if not it.get("km") or not it.get("year"): return None
@@ -165,11 +184,13 @@ def value_adj(it, med):
     if it.get("price") and med:
         r = it["price"] / med
         a += 1.5 if r < 0.85 else -1.0 if r > 1.3 else 0
+    p = it.get("price")
+    if p: a += 1.5 if p < 12000 else 1.0 if p < 20000 else 0 if p < 30000 else -1.5 if p < EXP else -6
     return a
 jobs = []
 for g in gens:
     for q in g.get("kq") or []:
-        for pg in range(1, PAGES + 1): jobs.append(("kj", g, q, pg))
+        for pg in range(1, (PAGES_F if fol(g["id"]) else PAGES_O) + 1): jobs.append(("kj", g, q, pg))
     if g.get("at"):
         jobs.append(("at", g, None, 1))
 def run(job):
@@ -177,7 +198,7 @@ def run(job):
     try:
         if kind == "kj": return g, kijiji_search(q, page)
         res, n = autotrader_search(g["at"][0], g["at"][1], g["y"][0], g["y"][1])
-        for pg in range(2, min(n, PAGES) + 1):
+        for pg in range(2, min(n, PAGES_F if fol(g["id"]) else PAGES_O) + 1):
             r2, _ = autotrader_search(g["at"][0], g["at"][1], g["y"][0], g["y"][1], pg); res += r2
         return g, res
     except Exception as e:
@@ -201,7 +222,7 @@ for gid in {c["gen"] for c in cands.values()}:
 pre = {}
 for c in sorted(cands.values(), key=lambda c: -(score(c, G[c["gen"]])[0] + value_adj(c, MED.get(c["gen"])))):
     pre.setdefault(c["gen"], [])
-    if len(pre[c["gen"]]) < PRE: pre[c["gen"]].append(c)
+    if len(pre[c["gen"]]) < (PRE_F if fol(c["gen"]) else PRE_O): pre[c["gen"]].append(c)
 print("detail fetches", sum(len(v) for v in pre.values()), flush=True)
 with cf.ThreadPoolExecutor(12) as ex:
     items = list(ex.map(details, [c for v in pre.values() for c in v]))
@@ -228,10 +249,14 @@ for it in sorted(items, key=lambda x: (x["src"] != "Kijiji")):
 items = list(seen.values())
 
 # cap per generation, best first
-bygen = {}
+bygen = {}; nexp = {}
 for it in sorted(items, key=lambda x: -x["score"]):
-    bygen.setdefault(it["gen"], [])
-    if len(bygen[it["gen"]]) < CAP: bygen[it["gen"]].append(it)
+    gid = it["gen"]; bygen.setdefault(gid, [])
+    if len(bygen[gid]) >= (CAP_F if fol(gid) else CAP_O): continue
+    if (it.get("price") or 0) > EXP:
+        if nexp.get(gid, 0) >= (EXP_F if fol(gid) else EXP_O): continue
+        nexp[gid] = nexp.get(gid, 0) + 1
+    bygen[gid].append(it)
 items = [i for v in bygen.values() for i in v]
 print("kept", len(items), flush=True)
 

@@ -27,6 +27,8 @@ def value_adj(l):
     a = 0.0; k = kmy(l)
     if k is not None: a += 2.5 if k < 6000 else 1.5 if k < 10000 else -1.5 if k > 25000 else 0
     if l.get("vs"): a += 1.5 if l["vs"] < 0.85 else -1.0 if l["vs"] > 1.3 else 0
+    p = l.get("price")
+    if p: a += 1.5 if p < 12000 else 1.0 if p < 20000 else 0 if p < 30000 else -1.5 if p < 60000 else -6
     return a
 def days_listed(l):
     try: return (NOW - dt.datetime.fromisoformat(l["posted"].replace("Z", "+00:00"))).days

@@ -398,7 +398,7 @@ function reqSection(){
    :`<p class="note" style="margin:0">Right now, sending opens GitHub and you tap “Create”. To send in one tap instead, connect GitHub once:</p>
    <details class="tokbox"><summary>Connect GitHub (one time)</summary><ol class="note"><li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Make a fine-grained token</a>. Name it “rumbl”.</li><li>Repository access: <b>Only select repositories</b> → <b>rumbl.</b></li><li>Permissions → Repository → <b>Issues: Read and write</b>. Nothing else.</li><li>Generate, copy it, and paste it here.</li></ol>
    <div class="row"><label>Token<input type="password" id="tokIn" autocomplete="off" placeholder="github_pat_…"></label></div><div class="opts"><button class="btn" data-act="toksave">Save on this device</button></div>
-   <p class="note" style="margin:0">It stays on this device only. It isn’t included in “Copy my data”, and it can only create issues on rumbl.</p></details>`}
+   <p class="note" style="margin:0">It stays on this device only and isn’t included in “Copy my data”. It can only touch issues on rumbl: your car requests, plus one note listing the cars you follow so Claude scans those deeper.</p></details>`}
   ${rows?`<div class="reqs">${rows}</div>`:''}</section>`;
 }
 /* preview sheet */
@@ -460,7 +460,22 @@ function gstep(d){const sl=$('#slides');if(!sl)return;const w=sl.clientWidth,n=s
 
 /* writes */
 const chains={};
-function saveList(){LS.set('lists',S.lists)}
+function saveList(){LS.set('lists',S.lists);clearTimeout(saveList.t);saveList.t=setTimeout(syncFollows,2500)}
+/* tell the scanner which generations you follow (via one GitHub issue), so followed cars get the deep scan */
+const API='https://api.github.com/repos/benjaminbourassa72/rumbl./issues';
+function followedGens(){const ids=new Set(),other=[];
+  for(const l of S.lists)for(const c of l.criteria||[]){
+    if(c.gen)ids.add(c.gen);else if(c.gens)c.gens.forEach(x=>ids.add(x));
+    else if(c.make&&c.make!=='Any'){const ms=Object.values(S.gens).filter(g=>nrm(g.make)===nrm(c.make)&&(!c.model||new RegExp(g.rx,'i').test(c.model))&&(!c.yFrom||c.yFrom<=g.y[1])&&(!c.yTo||c.yTo>=g.y[0]));ms.forEach(g=>ids.add(g.id));if(!ms.length)other.push([c.make,c.model].filter(Boolean).join(' '))}}
+  return {gens:[...ids].sort(),other}}
+async function syncFollows(){const tok=LS.get('ghtok','');if(!tok||!Object.keys(S.gens).length)return;
+  const f=followedGens(),json=JSON.stringify(f);if(LS.get('followsent','')===json)return;
+  const h={'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json'};
+  const body='Kept up to date by the rumbl app so Claude knows which cars to scan deeply. Please don’t edit.\n\n```json\n'+json+'\n```';
+  try{let n=LS.get('follownum',0);
+    if(!n){const r=await fetch(API+'?state=open&per_page=100',{headers:h});const a=r.ok?await r.json():[];const ex=a.find(i=>i.title==='rumbl: followed cars');n=ex?ex.number:0}
+    const r=n?await fetch(API+'/'+n,{method:'PATCH',headers:h,body:JSON.stringify({body,state:'open'})}):await fetch(API,{method:'POST',headers:h,body:JSON.stringify({title:'rumbl: followed cars',body})});
+    if(r.ok){const j=await r.json();LS.set('follownum',j.number);LS.set('followsent',json)}}catch(_){}}
 function setFilter(k,v){const list=curList();list.filters=Object.assign({},filt(list),{[k]:v});render();saveList(list)}
 function updListing(id,patch){const st=Object.assign({},SRC.state[id]||{},patch);SRC.state[id]=st;merge();const y=window.scrollY;render();window.scrollTo(0,y);if(S.ov&&S.ov.id===id){const j=JUST;drawOv();JUST=j;markJust()}LS.set('state',SRC.state)}
 function addGen(gid){const list=curList(),g=S.gens[gid];if(!list||!g)return;const y=window.scrollY;
@@ -497,7 +512,7 @@ document.addEventListener('click',e=>{
     fetch('https://api.github.com/repos/benjaminbourassa72/rumbl./issues',{method:'POST',headers:{'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json'},body:JSON.stringify({title,body})})
       .then(r=>{if(!r.ok)throw r.status;keep();toast('Sent. Claude adds it at the next refresh')})
       .catch(s=>{t.disabled=false;t.textContent='Send request';toast(s===401||s===403||s===404?'GitHub said no. Check the token’s Issues permission':'Couldn’t reach GitHub. Try again')})}
-  else if(a==='toksave'){const v=($('#tokIn').value||'').trim();if(!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(v)){toast('That doesn’t look like a GitHub token');return}LS.set('ghtok',v);render();toast('GitHub connected')}
+  else if(a==='toksave'){const v=($('#tokIn').value||'').trim();if(!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(v)){toast('That doesn’t look like a GitHub token');return}LS.set('ghtok',v);LS.set('followsent','');render();toast('GitHub connected');syncFollows()}
   else if(a==='tokdel'){try{localStorage.removeItem('rumbl-ghtok')}catch(_){}render();toast('Disconnected')}
   else if(a==='reqdel'){const R=reqs(),i=+t.dataset.i,prev=R.slice();R.splice(i,1);LS.set('reqs',R);render();toast('Removed',()=>{LS.set('reqs',prev);render()})}
   else if(a==='reveal'){REVEAL=t.dataset.v==='1';S.limit=PAGE;render();window.scrollTo(0,0)}
@@ -552,12 +567,12 @@ document.addEventListener('error',e=>{if(e.target&&e.target.tagName==='IMG')e.ta
 
 fetch('data/listings.json?t='+Date.now(),{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){SRC.file=a;merge();render()}}).catch(()=>{});
 fetch('data/catalog.json').then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){CAT=a;if(S.tab==='lists')updForm()}}).catch(()=>{});
-fetch('data/gens.json').then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){const o={};for(const g of a)if(g&&typeof g.id==='string')o[g.id]=g;S.gens=o;render();if(S.ov)drawOv()}}).catch(()=>{});
+fetch('data/gens.json').then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){const o={};for(const g of a)if(g&&typeof g.id==='string')o[g.id]=g;S.gens=o;render();if(S.ov)drawOv();syncFollows()}}).catch(()=>{});
 render();
 S.loaded=true;SRC.state=LS.get('state',{});
 {const saved=LS.get('lists',null);if(Array.isArray(saved)&&saved.length){S.lists=saved;render()}
  else fetch('data/seed.json').then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){S.lists=a;saveList();render()}}).catch(()=>{})}
-const APPV='8';
+const APPV='9';
 fetch('data/meta.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(m=>{
   if(m&&m.app&&m.app!==APPV){let tried='';try{tried=sessionStorage.getItem('rumbl-v')||''}catch(_){}
     if(tried!==m.app){try{sessionStorage.setItem('rumbl-v',m.app)}catch(_){}location.replace(location.pathname+'?v='+m.app);return}}
