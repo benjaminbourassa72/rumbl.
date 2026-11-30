@@ -16,7 +16,8 @@ def fam(l):
     g = G.get(l["gen"], {})
     return (g.get("at") or [g.get("make"), g.get("name")])[1] or l["gen"]
 
-ok = lambda l: l.get("price") and "Modified" not in l.get("flags", []) and not l.get("titleStatus") and len(l.get("imgs") or []) >= 3
+MAXKM = 900  # same as the app's "road trip (to Boston/NYC)" distance
+ok = lambda l: (l.get("distKm") is None or l["distKm"] <= MAXKM) and l.get("price") and "Modified" not in l.get("flags", []) and not l.get("titleStatus") and len(l.get("imgs") or []) >= 3
 def pool(hours):
     out = []
     for l in L:
@@ -26,6 +27,7 @@ def pool(hours):
     return out
 P = pool(24)
 if len(P) < 5: P = pool(48)
+if len(P) < 5: P = pool(72)
 
 TIER = {"gem": 3, "icon": 2, "fun": 1}
 def cool(l):
@@ -50,7 +52,7 @@ def blurb(l):
     bits = []
     if "Stock / clean" in l.get("flags", []): bits.append("clean and stock")
     if l.get("trans") == "Manual": bits.append("manual")
-    if l.get("km") and l.get("year") and l["km"] / max(1, NOW.year - l["year"] + 1) < 10000: bits.append("low km for its age")
+    if l.get("km") and l.get("year") and l["km"] < 150000 and l["km"] / max(1, NOW.year - l["year"] + 1) < 8000: bits.append("low km for its age")
     if l.get("vs") and l["vs"] < 0.85: bits.append("priced under similar cars")
     lead = (bits[0].capitalize() + (", " + ", ".join(bits[1:]) if len(bits) > 1 else "") + ". ") if bits else ""
     return (lead + first).strip()
