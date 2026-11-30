@@ -845,7 +845,7 @@ q("zj59", "Jeep", r"grand cherokee", (1998,1998), "gem", "suv", "Jeep Grand Cher
   "5.9L V8", "245 hp", "≈7 s", "≈17 L/100 km", 3, "Rust and aging electronics.", "Medium", "Low", "Rust, transmission.", "jeepforum.com",
   ["grand cherokee 5.9","jeep 5.9 limited"], ("jeep","grand cherokee"), trim=r"5\.9")
 H = "Honda"
-q("crx", H, r"cr-?x", (1988,1991), "icon", "hatch", "Honda CR-X", "EF8",
+q("crx", H, r"cr-?x", (1984,1991), "icon", "hatch", "Honda CR-X", "AF/AS · EF8",
   "A tiny, featherweight hatch. The Si version is a front-drive legend.",
   "Clean ones are very rare now.", "Si / SiR.",
   "1.5-1.6L I4", "62-108 hp", "≈8 s (Si)", "≈6 L/100 km", 4, "Rust is the enemy.", "Low", "Medium", "Rust, theft, swaps.", "honda-tech.com",
@@ -912,7 +912,7 @@ q("specv", N, r"sentra", (2002,2006), "gem", "sedan", "Nissan Sentra SE-R Spec V
   "Stock ones are rare.", "Spec V badge, 6-speed.",
   "2.5L QR25DE I4", "175 hp", "≈6.7 s", "≈9 L/100 km", 3, "Pre-cat failure on early cars, oil consumption.", "Low", "Medium",
   "Oil consumption, pre-cats.", "b15sentra.net", ["sentra spec v","nissan sentra se-r"], ("nissan","sentra"), trim=r"spec ?v|se-?r")
-q("miata-nd", "Mazda", r"mx-?5|miata", (2016,2025), "fun", "sports", "Mazda MX-5 Miata (ND)", "ND",
+q("miata-nd", "Mazda", r"mx-?5|miata", (2016,2026), "fun", "sports", "Mazda MX-5 Miata (ND)", "ND",
   "The lightest modern Miata, and many reviewers think it's the purest roadster you can buy new. The 2019+ engine revs to 7,500 rpm.",
   "Club manuals and RF hardtops are popular.", "2019+ (181 hp), Club with Brembos.",
   "2.0L Skyactiv-G I4", "155-181 hp", "≈5.7 s", "≈7.5 L/100 km", 5, "Very reliable.", "Medium", "Medium", "Clutch, mods.", "miata.net",
@@ -1066,5 +1066,36 @@ q("veloster-n", "Hyundai", r"veloster", (2019,2022), "fun", "hatch", "Hyundai Ve
   "2.0L turbo I4", "250-275 hp", "≈5.5 s", "≈9.5 L/100 km", 4, "Generally good.", "Medium", "High", "Mods.", "velostern.com",
   ["hyundai veloster n"], ("hyundai","veloster n"), trim=r"\bn\b")
 
+
+# Body styles each generation was actually sold in (first = most common). "sports" stays a separate vibe tag on the gen.
+BODIES = {
+ "e90-330i":"sedan","e82-128i":"coupe convertible","e46-330":"sedan coupe convertible","e46-m3":"coupe convertible","e39-540":"sedan wagon",
+ "e36":"coupe sedan convertible hatch","e30":"coupe sedan convertible","f150-dentside":"truck","f150-bullnose":"truck","f150-87":"truck","f150-92":"truck",
+ "bronco-1":"suv truck convertible","bronco-2":"suv","bronco-3":"suv","bronco-4":"suv","bronco-5":"suv","lc70":"suv truck","lc80":"suv","lc100":"suv","lx450":"suv",
+ "4r-1":"suv","4r-2":"suv","4r-3":"suv","4r-4":"suv","gx470":"suv","fjc":"suv",
+ "miata-na":"convertible","miata-nb":"convertible","miata-nc":"convertible","miata-nd":"convertible","s2000":"convertible","mr2-sw20":"coupe",
+ "boxster-986":"convertible","boxster-987":"convertible","350z":"coupe convertible","rx7-fd":"coupe","rx7-fc":"coupe convertible","rx8":"coupe",
+ "240sx":"coupe hatch convertible","ep3-sir":"hatch","csx-types":"sedan","fg2-si":"coupe sedan","integra-dc2":"coupe hatch sedan","rsx-types":"coupe hatch",
+ "tsx-cl9":"sedan","tl-types":"sedan","prelude-5":"coupe","element":"suv","corolla-xrs":"sedan","matrix-xrs":"hatch wagon","celica-7":"coupe hatch",
+ "is300":"sedan wagon","sc300":"coupe","supra-mk3":"coupe hatch","supra-mk4":"coupe hatch","legacy-specb":"sedan wagon","forester-xt":"suv wagon",
+ "wrx-gd":"sedan wagon","ms6":"sedan","ms3":"hatch","viggen":"hatch convertible","saab900":"hatch sedan convertible","v70r":"wagon",
+ "volvo240":"sedan wagon coupe","w124":"sedan wagon coupe convertible","w210-wagon":"wagon","allroad":"wagon","gti-mk5":"hatch","mini-r53":"hatch convertible",
+ "fiero":"coupe","chevy-ss":"sedan","g8":"sedan","crownvic":"sedan","jeep-xj":"suv","jeep-tj":"suv","jeep-yj":"suv","tacoma-1":"truck","toyota-pickup":"truck",
+ "ranger-3":"truck","xterra-1":"suv","defender":"suv truck","westy":"van","delica":"van","kei":"truck van","baja":"truck","evo":"sedan","skyline":"coupe sedan",
+ "p964":"coupe convertible","p993":"coupe convertible","p996":"coupe convertible","p997":"coupe convertible","cayman-987":"coupe","p944":"coupe convertible",
+ "c4":"coupe convertible","c5":"coupe convertible","c6":"coupe convertible","camaro4":"coupe convertible","chevy-obs":"truck","k5":"suv","gto":"coupe",
+ "solstice":"convertible coupe","cobalt-ss":"coupe sedan","cts-v":"sedan coupe wagon","grand-national":"coupe","fox":"coupe hatch convertible",
+ "sn95":"coupe convertible","s197":"coupe convertible","focus-st":"hatch","fiesta-st":"hatch","sd-73":"truck","ranger-1":"truck","marauder":"sedan","srt4":"sedan",
+ "ram-cummins":"truck","zj59":"suv","crx":"hatch","civic-ek":"hatch coupe sedan","delsol":"convertible","ctr-fk8":"hatch","gt86":"coupe","ae86":"coupe hatch",
+ "mr2-spyder":"convertible","gs300":"sedan","tundra-1":"truck","300zx":"coupe convertible","370z":"coupe convertible","g35":"coupe convertible sedan",
+ "specv":"sedan","msp":"sedan","wrx-va":"sedan","svx":"coupe","golf-r7":"hatch","gti-mk7":"hatch","r32-mk4":"hatch","corrado":"coupe",
+ "s4-b5":"sedan wagon","s4-b6":"sedan wagon convertible","tt-mk1":"coupe convertible","z3":"convertible hatch","z4-e85":"convertible coupe","e39-m5":"sedan",
+ "e9x-335":"coupe sedan convertible","e92-m3":"coupe sedan convertible","w123":"sedan wagon coupe","r129":"convertible","c30":"hatch","850r":"wagon sedan",
+ "saab95":"sedan wagon","elise":"convertible coupe","fiat124":"convertible","disco":"suv","montero":"suv","samurai":"suv","jimny":"suv",
+ "genesis-coupe":"coupe","veloster-n":"hatch",
+}
+for g in G:
+    assert g["id"] in BODIES, "no bodies for " + g["id"]
+    g["bodies"] = BODIES[g["id"]].split()
 json.dump(G, open(sys.argv[1] if len(sys.argv) > 1 else "data/gens.json", "w"), ensure_ascii=False, separators=(",", ":"))
 print(len(G), "generations")

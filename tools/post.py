@@ -33,6 +33,21 @@ def value_adj(l):
 def days_listed(l):
     try: return (NOW - dt.datetime.fromisoformat(l["posted"].replace("Z", "+00:00"))).days
     except Exception: return None
+
+def body_kw(s):
+    s = s.lower()
+    for b, rx in (("convertible", r"convertible|cabrio|roadster|spyder|spider|soft ?top"), ("wagon", r"wagon|avant|touring|estate|sportcross|\bsw\b"),
+                  ("hatch", r"hatch|liftback|\b[35] ?dr\b|\b[35]-door"), ("van", r"\bvan\b|westfalia|westy"), ("truck", r"pickup|\btruck\b|crew ?cab|regular ?cab|ext(ended)? ?cab|super ?cab|long ?box|short ?box"),
+                  ("sedan", r"sedan|saloon|\b4 ?dr\b|4-door"), ("coupe", r"coup[eé]|\b2 ?dr\b|2-door")):
+        if re.search(rx, s): return b
+    return None
+def pick_body(g, raw, text):
+    bl = g.get("bodies") or [g["body"]]
+    k = body_kw(text)
+    if k == "coupe" and k not in bl and "hatch" in bl: k = "hatch"
+    if k in bl: return k
+    if raw in bl: return raw
+    return bl[0]
 out = []
 for l in L:
     g = gen_for(l["make"], l.get("model",""), l["title"] + " " + l.get("orig",""), l["year"])
@@ -55,7 +70,9 @@ for l in L:
     if l.get("distKm") is None and l.get("prov") in PROV: l["distKm"] = PROV[l["prov"]]
     a = l["source"].split(" + ")
     l["source"] = " + ".join(dict.fromkeys(a))
-    if l.get("body") == "coupe" and g["body"] == "sedan" and re.search(r"sedan|4dr|4-door", l["title"].lower()): l["body"] = "sedan"
+    l["body"] = pick_body(g, l.get("body"), l["title"] + " " + l.get("orig", ""))
+    if g["body"] == "sports": l["sports"] = True
+    else: l.pop("sports", None)
     out.append(l)
 # Ripe: a clearly good example (clean signals + below-median km for its generation), listed 45+ days, priced 15%+ above similar cars
 import statistics

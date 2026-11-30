@@ -151,6 +151,21 @@ def keep(it):
     if not it["imgs"]: return False
     return True
 
+
+def body_kw(s):
+    s = s.lower()
+    for b, rx in (("convertible", r"convertible|cabrio|roadster|spyder|spider|soft ?top"), ("wagon", r"wagon|avant|touring|estate|sportcross|\bsw\b"),
+                  ("hatch", r"hatch|liftback|\b[35] ?dr\b|\b[35]-door"), ("van", r"\bvan\b|westfalia|westy"), ("truck", r"pickup|\btruck\b|crew ?cab|regular ?cab|ext(ended)? ?cab|super ?cab|long ?box|short ?box"),
+                  ("sedan", r"sedan|saloon|\b4 ?dr\b|4-door"), ("coupe", r"coup[eé]|\b2 ?dr\b|2-door")):
+        if re.search(rx, s): return b
+    return None
+def pick_body(g, raw, text):
+    bl = g.get("bodies") or [g["body"]]
+    k = body_kw(text)
+    if k == "coupe" and k not in bl and "hatch" in bl: k = "hatch"
+    if k in bl: return k
+    if raw in bl: return raw
+    return bl[0]
 # ---------- run ----------
 import os, statistics
 # Followed generations (from the app's "rumbl: followed cars" issue + seeded watchlists) get the deep scan; others a light one.
@@ -234,7 +249,7 @@ for it in items:
     if re.search(r"\bmanual\b|5 ?spd|6 ?spd|5-speed|6-speed|\bstick\b|6-sp\b|\b[56]mt\b", it["title"].lower()): tr = "Manual"
     it["trans"] = tr
     b = BODY.get(it.get("bodyraw") or "") or next((v for k, v in BODY.items() if k.strip() and k.strip() in (it.get("bodyraw") or "")), None)
-    it["body"] = G[it["gen"]]["body"] if G[it["gen"]]["body"] in ("sports", "truck", "van") else (b or G[it["gen"]]["body"])
+    it["body"] = pick_body(G[it["gen"]], b, it["title"])
     it["score"], it["mod"], it["stock"], it["project"] = score(it, G[it["gen"]])
     it["score"] = round(it["score"] + value_adj(it, MED.get(it["gen"])), 1)
     if it.get("price") and MED.get(it["gen"]): it["vs"] = round(it["price"] / MED[it["gen"]], 2)
@@ -308,7 +323,7 @@ for it in items:
              title=re.sub(r"\s+", " ", title)[:90], price=it["price"], currency="CAD", km=it["km"], trans=it["trans"], body=it["body"],
              city=it["city"], prov=it.get("prov") or "ON", distKm=it["distKm"], source=src, url=it["url"], alt=it.get("alt"), seller=seller,
              posted=it["posted"], desc=strip_html(it["desc"]), img=it["img"], gal=it.get("gal"), n=it.get("n", 1), gen=it["gen"],
-             score=it["score"], vs=it.get("vs"), flags=flags, titleStatus=status, found=FOUND, batch=BATCH, imgs=it["imgs"][:12])
+             score=it["score"], vs=it.get("vs"), sports=(G[it["gen"]]["body"] == "sports") or None, flags=flags, titleStatus=status, found=FOUND, batch=BATCH, imgs=it["imgs"][:12])
     out.append({k: v for k, v in d.items() if v not in (None, [], "")})
 json.dump(out, open(f"{OUT}/data/listings.json", "w"), ensure_ascii=False, separators=(",", ":"))
 print("written", len(out))

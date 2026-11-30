@@ -178,6 +178,7 @@ const nrm=x=>lc(x).replace(/[^a-z0-9]/g,'');
 const USD=1.38,PAGE=20;
 const DIST=[{k:'gta',l:'Near GTA',max:150},{k:'on',l:'Ontario / Quebec',max:550},{k:'trip',l:'Road trip (to Boston / NYC)',max:1000},{k:'any',l:'Anywhere',max:1e9}];
 const BODIES=['sports','coupe','convertible','sedan','wagon','hatch','suv','truck','van'];
+const BLAB={sports:'sports car (any)',convertible:'convertible / roadster',hatch:'hatchback',suv:'SUV',coupe:'coupe',sedan:'sedan',wagon:'wagon',truck:'pickup truck',van:'van'};
 const PRICES=[5000,7500,10000,15000,20000,25000,30000,40000,50000,75000,100000];
 const KMS=[50000,100000,150000,200000,250000,300000,400000];
 const DEF={maxPrice:null,maxKm:null,dist:'any',manual:false,bodies:[],clean:false,auctions:true,newOnly:false,hideMod:false};
@@ -212,13 +213,13 @@ function merge(){const m=new Map();for(const l of SRC.db)m.set(l.id,l);for(const
 
 /* matching */
 function critMatch(c,l){
-  if(c.gens){if(!c.gens.includes(l.gen))return false;if(c.yFrom&&l.year<c.yFrom)return false;if(c.yTo&&l.year>c.yTo)return false;if(c.body&&c.body!==l.body)return false;if(c.manual&&lc(l.trans)!=='manual')return false;return true}
+  if(c.gens){if(!c.gens.includes(l.gen))return false;if(c.yFrom&&l.year<c.yFrom)return false;if(c.yTo&&l.year>c.yTo)return false;if(c.body&&!(c.body===l.body||(c.body==='sports'&&l.sports)))return false;if(c.manual&&lc(l.trans)!=='manual')return false;return true}
   if(c.gen){if(l.gen!==c.gen)return false;if(c.yFrom&&l.year<c.yFrom)return false;if(c.yTo&&l.year>c.yTo)return false;if(c.manual&&lc(l.trans)!=='manual')return false;return true}
   const mk=nrm(c.make),md=nrm(c.model),lm=nrm(l.model),hay=lm+' '+nrm(l.title);
   if(mk&&mk!=='any'&&mk!==nrm(l.make))return false;
   if(md&&md!=='any'&&!(hay.includes(md)||(lm.length>2&&md.includes(lm))))return false;
   if(c.yFrom&&l.year<c.yFrom)return false;if(c.yTo&&l.year>c.yTo)return false;
-  if(c.body&&c.body!==l.body)return false;if(c.manual&&lc(l.trans)!=='manual')return false;
+  if(c.body&&!(c.body===l.body||(c.body==='sports'&&l.sports)))return false;if(c.manual&&lc(l.trans)!=='manual')return false;
   return true;
 }
 const matches=(l,list)=>(list.criteria||[]).some(c=>critMatch(c,l));
@@ -228,7 +229,7 @@ function passes(l,f){
   if(f.maxKm&&l.km!=null&&l.km>f.maxKm)return false;
   const d=DIST.find(x=>x.k===f.dist)||DIST[3];if(l.distKm!=null&&l.distKm>d.max)return false;
   if(f.manual&&lc(l.trans)!=='manual')return false;
-  if(f.bodies.length&&!f.bodies.includes(l.body))return false;
+  if(f.bodies.length&&!(f.bodies.includes(l.body)||(l.sports&&f.bodies.includes('sports'))))return false;
   if(f.clean&&/rebuilt|salvage|parts|project/.test(lc(l.titleStatus)))return false;
   if(!f.auctions&&l.auction)return false;
   if(f.newOnly&&!isNew(l))return false;
@@ -396,8 +397,8 @@ function updForm(){
   const y0=span.length?Math.min(...span.map(g=>g.y[0])):1950,y1=span.length?Math.max(...span.map(g=>g.y[1])):2027,ys=[];for(let y=y1;y>=y0;y--)ys.push([y,y]);
   fillSel($('#cFrom'),ys.slice().reverse(),'Any year');fillSel($('#cTo'),ys,'Any year');
   if(gsel&&S.gens[gsel]&&!$('#cFrom').value){$('#cFrom').value=S.gens[gsel].y[0];$('#cTo').value=S.gens[gsel].y[1]}
-  const bsel=$('#cBody');if(bsel){const ids=span.map(g=>g.id);const bs=span.length?[...new Set([...span.map(g=>g.body),...S.listings.filter(l=>ids.includes(l.gen)).map(l=>l.body)].filter(Boolean))]:BODIES;
-    fillSel(bsel,BODIES.filter(b=>bs.includes(b)).map(b=>[b,b]),'Any')}}
+  const bsel=$('#cBody');if(bsel){const ids=span.map(g=>g.id);const bs=span.length?[...new Set(span.flatMap(g=>(S.gens[g.id]&&S.gens[g.id].bodies)||g.bodies||[g.body]))]:BODIES;
+    fillSel(bsel,BODIES.filter(b=>bs.includes(b)).map(b=>[b,BLAB[b]||b]),'Any')}}
 document.addEventListener('input',e=>{const i=e.target;if(i.dataset&&i.dataset.combo){showCombo(i);if(i.dataset.combo==='make'){const md=$('#cModel');if(md&&md.value&&!catModel(i.value,md.value)&&catMake(i.value))md.value=''}updForm()}});
 document.addEventListener('focusin',e=>{const i=e.target;if(i.dataset&&i.dataset.combo)showCombo(i)});
 document.addEventListener('focusout',e=>{const i=e.target;if(i.dataset&&i.dataset.combo)setTimeout(()=>{const b=i.nextElementSibling;if(b&&document.activeElement!==i)b.hidden=true},150)});
@@ -596,7 +597,7 @@ render();
 S.loaded=true;SRC.state=LS.get('state',{});
 {const saved=LS.get('lists',null);if(Array.isArray(saved)&&saved.length){S.lists=saved;render()}
  else fetch('data/seed.json').then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){S.lists=a;saveList();render()}}).catch(()=>{})}
-const APPV='10';
+const APPV='11';
 fetch('data/meta.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(m=>{
   if(m&&m.app&&m.app!==APPV){let tried='';try{tried=sessionStorage.getItem('rumbl-v')||''}catch(_){}
     if(tried!==m.app){try{sessionStorage.setItem('rumbl-v',m.app)}catch(_){}location.replace(location.pathname+'?v='+m.app);return}}

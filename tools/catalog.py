@@ -22,7 +22,7 @@ for g in G:
     make = g['make'] if g['make'] != 'Any' else 'Kei (any make)'
     model = OVR.get(g['id']) or pretty((g.get('at') or [None, g['name']])[1])
     m = cat.setdefault(make, {}).setdefault(model, [])
-    m.append({'id': g['id'], 'name': g['name'], 'code': g.get('code', ''), 'y': g['y'], 'body': g['body']})
+    m.append({'id': g['id'], 'name': g['name'], 'code': g.get('code', ''), 'y': g['y'], 'body': g['body'], 'bodies': g['bodies']})
 out = [{'make': mk, 'models': [{'model': md, 'gens': sorted(v, key=lambda x: x['y'][0])} for md, v in sorted(ms.items())]} for mk, ms in sorted(cat.items())]
 json.dump(out, open('data/catalog.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 for m in out: print(m['make'], '|', ', '.join(f"{x['model']}({len(x['gens'])})" for x in m['models']))
