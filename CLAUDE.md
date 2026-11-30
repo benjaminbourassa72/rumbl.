@@ -10,8 +10,9 @@ Site: https://benjaminbourassa72.github.io/rumbl./ (GitHub Pages, branch main). 
 3. Copy data/gens.json into /tmp/scanN/data, then from /tmp/scanN run `tools/post.py`, then `tools/titles.py`.
 4. Merge into data/listings.json: drop img/gal/n; keep old `batch`/`found` for ids already present, new ids get batch N. Write data/meta.json {lastRefresh, batch:N, baseline:N-1, app:<APPV in index.html>, sources}.
 5. From the repo root: `python3 -I tools/daily.py /tmp/email.html` (writes data/daily.json and prints SUBJECT:).
-6. Commit and push to main (`git -c push.negotiate=true push`).
-7. After the refresh, list which requests were added in the reply.
-8. Never scrape Facebook Marketplace, Bring a Trailer, Cars & Bids or Craigslist.
+6. Notifications: `RUMBL_VAPID_PRIVATE=<key from the scheduled task> python3 -I tools/push.py` (needs `pip install pywebpush`). The private key is never committed.
+7. Commit and push to main (`git -c push.negotiate=true push`).
+8. After the refresh, list which requests were added in the reply.
+9. Never scrape Facebook Marketplace, Bring a Trailer, Cars & Bids or Craigslist.
 
 When changing index.html, bump `APPV` and set the same `app` value in data/meta.json so phones auto-reload.
