@@ -18,9 +18,22 @@ def gen_for(make, model, title, year):
         if g.get("trim") and not re.search(g["trim"], title.lower(), re.I): continue
         if best is None or (g.get("trim") and not best.get("trim")): best = g
     return best
+import datetime as dt
+NOW = dt.datetime.now(dt.timezone.utc)
+def kmy(l):
+    if not l.get("km") or not l.get("year"): return None
+    return l["km"] / max(1.0, 2026.9 - l["year"])
+def value_adj(l):
+    a = 0.0; k = kmy(l)
+    if k is not None: a += 2.5 if k < 6000 else 1.5 if k < 10000 else -1.5 if k > 25000 else 0
+    if l.get("vs"): a += 1.5 if l["vs"] < 0.85 else -1.0 if l["vs"] > 1.3 else 0
+    return a
+def days_listed(l):
+    try: return (NOW - dt.datetime.fromisoformat(l["posted"].replace("Z", "+00:00"))).days
+    except Exception: return None
 out = []
 for l in L:
-    g = gen_for(l["make"], l.get("model",""), l["title"], l["year"])
+    g = gen_for(l["make"], l.get("model",""), l["title"] + " " + l.get("orig",""), l["year"])
     if not g: continue
     l["gen"] = g["id"]; l["make"] = g["make"] if g["make"] != "Any" else l["make"]
     t = re.sub(NEG, " ", (l["title"] + "\n" + l.get("desc","")).lower())
@@ -33,12 +46,27 @@ for l in L:
     if project: l["titleStatus"] = "Project / non-running"
     else: l.pop("titleStatus", None)
     s = {"gem": 8, "icon": 5, "fun": 3}[g["tier"]] + min(stock,5)*1.2 - min(mod,12)*0.8 + (2 if l.get("trans")=="Manual" else 0) + (1 if l.get("n",1)>=6 else 0) - (4 if project else 0) - (1 if l.get("price") is None else 0)
-    l["score"] = round(s, 1)
+    l["score"] = round(s + value_adj(l), 1)
+    d = days_listed(l)
+    if d is not None: l["days"] = d
+    l["_g"] = (mod, stock, project)
     if l.get("distKm") is None and l.get("prov") in PROV: l["distKm"] = PROV[l["prov"]]
     a = l["source"].split(" + ")
     l["source"] = " + ".join(dict.fromkeys(a))
     if l.get("body") == "coupe" and g["body"] == "sedan" and re.search(r"sedan|4dr|4-door", l["title"].lower()): l["body"] = "sedan"
     out.append(l)
+# Ripe: a clearly good example (clean signals + below-median km for its generation), listed 45+ days, priced 15%+ above similar cars
+import statistics
+KMED = {}
+for gid in {l["gen"] for l in out}:
+    ks = [l["km"] for l in out if l["gen"] == gid and l.get("km")]
+    if len(ks) >= 4: KMED[gid] = statistics.median(ks)
+for l in out:
+    mod, stock, project = l.pop("_g"); d = l.get("days"); km = l.get("km")
+    lowkm = km is not None and l["gen"] in KMED and km <= 0.8 * KMED[l["gen"]]
+    good = mod == 0 and not project and stock >= 1 and (stock >= 3 or lowkm)
+    if d is not None and d >= 45 and 1.15 <= (l.get("vs") or 0) <= 2.0 and good:
+        l["flags"] = l.get("flags", []) + ["Ripe"]
 json.dump(out, open('data/listings.json','w'), ensure_ascii=False, separators=(",", ":"))
 from collections import Counter
 print(len(out), Counter(f for l in out for f in l.get('flags',[])), Counter(l['gen'] for l in out)['lc70'], Counter(l['gen'] for l in out)['ep3-sir'])

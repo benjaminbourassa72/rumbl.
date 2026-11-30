@@ -123,6 +123,8 @@ def details(it):
             urls = [i if isinstance(i, str) else (i.get("url") or i.get("src") or "") for i in ims]
             urls = [re.sub(r"/\d+x\d+\.(webp|jpg)$", "/720x540.webp", u) for u in urls if u]
             if urls: it["imgs"] = urls
+            m = re.search(r'"createdTimestampWithOffset":\s*"([^"]+)"', json.dumps(pp))
+            if m: it["posted"] = m.group(1)
             sel = ld.get("seller") or {}
             it["dealerName"] = (sel.get("dealer") or {}).get("companyName") or sel.get("companyName") or it.get("dealerName")
     except Exception:
@@ -150,10 +152,24 @@ def keep(it):
     return True
 
 # ---------- run ----------
+import os, statistics
+PAGES = int(os.environ.get("PAGES", "5")); CAP = int(os.environ.get("CAP", "25")); PRE = int(os.environ.get("PRE", "45"))
+NOWY = 2026.9
+def kmy(it):
+    if not it.get("km") or not it.get("year"): return None
+    return it["km"] / max(1.0, NOWY - it["year"])
+def value_adj(it, med):
+    a = 0.0; k = kmy(it)
+    if k is not None:
+        a += 2.5 if k < 6000 else 1.5 if k < 10000 else -1.5 if k > 25000 else 0
+    if it.get("price") and med:
+        r = it["price"] / med
+        a += 1.5 if r < 0.85 else -1.0 if r > 1.3 else 0
+    return a
 jobs = []
 for g in gens:
     for q in g.get("kq") or []:
-        jobs.append(("kj", g, q, 1)); jobs.append(("kj", g, q, 2))
+        for pg in range(1, PAGES + 1): jobs.append(("kj", g, q, pg))
     if g.get("at"):
         jobs.append(("at", g, None, 1))
 def run(job):
@@ -161,8 +177,8 @@ def run(job):
     try:
         if kind == "kj": return g, kijiji_search(q, page)
         res, n = autotrader_search(g["at"][0], g["at"][1], g["y"][0], g["y"][1])
-        if n > 1:
-            r2, _ = autotrader_search(g["at"][0], g["at"][1], g["y"][0], g["y"][1], 2); res += r2
+        for pg in range(2, min(n, PAGES) + 1):
+            r2, _ = autotrader_search(g["at"][0], g["at"][1], g["y"][0], g["y"][1], pg); res += r2
         return g, res
     except Exception as e:
         return g, []
@@ -177,10 +193,19 @@ with cf.ThreadPoolExecutor(10) as ex:
             cands.setdefault(it["id"], it)
 print("candidates", len(cands), flush=True)
 
-with cf.ThreadPoolExecutor(12) as ex:
-    items = list(ex.map(details, cands.values()))
-
 G = {g["id"]: g for g in gens}
+MED = {}
+for gid in {c["gen"] for c in cands.values()}:
+    ps = [c["price"] for c in cands.values() if c["gen"] == gid and c.get("price") and c["price"] >= 1000]
+    if len(ps) >= 4: MED[gid] = statistics.median(ps)
+pre = {}
+for c in sorted(cands.values(), key=lambda c: -(score(c, G[c["gen"]])[0] + value_adj(c, MED.get(c["gen"])))):
+    pre.setdefault(c["gen"], [])
+    if len(pre[c["gen"]]) < PRE: pre[c["gen"]].append(c)
+print("detail fetches", sum(len(v) for v in pre.values()), flush=True)
+with cf.ThreadPoolExecutor(12) as ex:
+    items = list(ex.map(details, [c for v in pre.values() for c in v]))
+
 for it in items:
     t = (it["title"] + " " + strip_html(it["desc"])).lower()
     tr = it.get("tr")
@@ -190,6 +215,8 @@ for it in items:
     b = BODY.get(it.get("bodyraw") or "") or next((v for k, v in BODY.items() if k.strip() and k.strip() in (it.get("bodyraw") or "")), None)
     it["body"] = G[it["gen"]]["body"] if G[it["gen"]]["body"] in ("sports", "truck", "van") else (b or G[it["gen"]]["body"])
     it["score"], it["mod"], it["stock"], it["project"] = score(it, G[it["gen"]])
+    it["score"] = round(it["score"] + value_adj(it, MED.get(it["gen"])), 1)
+    if it.get("price") and MED.get(it["gen"]): it["vs"] = round(it["price"] / MED[it["gen"]], 2)
 
 # dedupe cross-posted cars (same year/make, km within 100, same price)
 seen = {}
@@ -201,11 +228,10 @@ for it in sorted(items, key=lambda x: (x["src"] != "Kijiji")):
 items = list(seen.values())
 
 # cap per generation, best first
-import os
 bygen = {}
 for it in sorted(items, key=lambda x: -x["score"]):
     bygen.setdefault(it["gen"], [])
-    if len(bygen[it["gen"]]) < int(os.environ.get("CAP", "25")): bygen[it["gen"]].append(it)
+    if len(bygen[it["gen"]]) < CAP: bygen[it["gen"]].append(it)
 items = [i for v in bygen.values() for i in v]
 print("kept", len(items), flush=True)
 
@@ -257,7 +283,7 @@ for it in items:
              title=re.sub(r"\s+", " ", title)[:90], price=it["price"], currency="CAD", km=it["km"], trans=it["trans"], body=it["body"],
              city=it["city"], prov=it.get("prov") or "ON", distKm=it["distKm"], source=src, url=it["url"], alt=it.get("alt"), seller=seller,
              posted=it["posted"], desc=strip_html(it["desc"]), img=it["img"], gal=it.get("gal"), n=it.get("n", 1), gen=it["gen"],
-             score=it["score"], flags=flags, titleStatus=status, found=FOUND, batch=BATCH, imgs=it["imgs"][:12])
+             score=it["score"], vs=it.get("vs"), flags=flags, titleStatus=status, found=FOUND, batch=BATCH, imgs=it["imgs"][:12])
     out.append({k: v for k, v in d.items() if v not in (None, [], "")})
 json.dump(out, open(f"{OUT}/data/listings.json", "w"), ensure_ascii=False, separators=(",", ":"))
 print("written", len(out))
