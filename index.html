@@ -88,6 +88,8 @@ input[type=number],input[type=text],select.f{border:1.5px solid var(--line);back
 .totop.on{opacity:1;transform:none;pointer-events:auto}.totop:active{transform:scale(.95)}
 .feed.sub{padding:8px 0 14px;border-bottom:1px solid var(--line)}
 .ic[disabled]{opacity:.45;cursor:default}
+.grp .chev{margin-left:auto;font-size:26px;color:var(--mute);transition:transform .2s ease-out}.grp.open .chev{transform:rotate(90deg)}
+.grpbody{padding:8px 0 4px;border-bottom:1px solid var(--line)}.gchips{flex-wrap:wrap}.gsub{display:flex;align-items:center;gap:8px;margin-top:8px}
 .crit.editing{background:var(--blue2);border-radius:10px;padding-inline:8px}
 h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:16px 0 4px}
 .note{font-size:13px;color:var(--mute)}
@@ -322,11 +324,12 @@ function more(){const m=document.getElementById('more'),list=curList();if(!m)ret
 /* watchlists tab */
 function listsView(list){
   const E=S.editIdx!=null?(list.criteria||[])[S.editIdx]:null,v=k=>esc(E&&E[k]!=null?E[k]:'');
-  const crit=(list.criteria||[]).map((c,i)=>{const g=genFor(c);const name=c.gen&&g?g.name:[c.make&&c.make!=='Any'?c.make:'Any make',c.model||''].join(' ').trim();
+  const one=(c,i)=>{const g=genFor(c);const name=c.gen&&g?g.name:[c.make&&c.make!=='Any'?c.make:'Any make',c.model||''].join(' ').trim();
     const rowL=S.listings.filter(l=>critMatch(c,l)&&!l.hidden&&!hiddenFor(l,list)),n=rowL.length;
     return `<div class="crit${i===S.editIdx?' editing':''}${OPEN.has(i)?' open':''}" data-act="showcrit" data-i="${i}" role="button" tabindex="0" aria-expanded="${OPEN.has(i)}"><div><b>${esc(name)}</b><br><span>${esc([c.yFrom||c.yTo?`${c.yFrom||'…'}–${c.yTo||'…'}`:'Any year',c.body||'',c.manual?'manual only':''].filter(Boolean).join(' · '))}</span> <span class="cnt2">${n} for sale</span></div>
     <span class="cbtns">${g?`<button class="ic" data-act="geninfo" data-g="${esc(g.id)}">About</button>`:''}<button class="ic" data-act="editcrit" data-i="${i}">Edit</button></span></div>
-    ${OPEN.has(i)?`<div class="feed sub">${sorted(rowL).map(l=>card(l,'following',list)).join('')}</div>`:''}`}).join('');
+    ${OPEN.has(i)?`<div class="feed sub">${sorted(rowL).map(l=>card(l,'following',list)).join('')}</div>`:''}`};
+  const crit=critGroups(list).map(G=>G.items.length===1?one(G.items[0].c,G.items[0].i):grpRow(list,G)).join('');
   return `<h2>${esc(list.name)}</h2><label>Watchlist name<input type="text" id="lname" value="${esc(list.name)}"></label>
   <h2>Cars you’re following</h2>${crit||'<p class="note">No cars yet. Add one below, or tap “Follow this generation” on an Explore pick.</p>'}
   <section class="sheet" id="critForm"><b>${E?'Edit '+esc(E.gen&&S.gens[E.gen]?S.gens[E.gen].name:[E.make,E.model].filter(Boolean).join(' ')):'Add a car'}</b>
@@ -342,6 +345,25 @@ function listsView(list){
   <div class="opts"><button class="btn" data-act="exportls">Copy my data</button><button class="btn" data-act="importshow">Paste data</button></div><div id="impbox"></div></section>
   <p><button class="btn warn" data-act="dellist">${S.confirmDel?'Tap again to delete '+esc(list.name):'Delete this watchlist'}</button></p>`;
 }
+
+/* watchlist rows grouped by model (e.g. all your F-150 generations under one "Ford F-150" row) */
+const OPENG=new Set(),GSEL={};
+function famOf(gid){for(const m of CAT)for(const md of m.models)if(md.gens.some(g=>g.id===gid))return {make:m.make,model:md.model};return null}
+function critGroups(list){const out=[],by={};
+  (list.criteria||[]).forEach((c,i)=>{const gid=c.gen||(c.gens&&c.gens[0]);const f=gid?famOf(gid):null;const k=f?f.make+'|'+f.model:'c'+i;
+    if(!by[k]){by[k]={k,fam:f,items:[]};out.push(by[k])}by[k].items.push({c,i})});return out}
+function grpRow(list,G){
+  const open=OPENG.has(G.k),sel=GSEL[G.k],items=G.items;
+  const rowsOf=it=>S.listings.filter(l=>critMatch(it.c,l)&&!l.hidden&&!hiddenFor(l,list));
+  const per=items.map(it=>({it,L:rowsOf(it)})),all=[...new Map(per.flatMap(p=>p.L).map(l=>[l.id,l])).values()];
+  const y0=Math.min(...items.map(it=>it.c.yFrom||9999)),y1=Math.max(...items.map(it=>it.c.yTo||0));
+  const label=it=>{const g=genFor(it.c);return g?(g.code||g.name):(it.c.model||'')};
+  const cur=sel!=null?per.find(p=>p.it.i===sel):null,feedL=cur?cur.L:all;
+  const g=cur?genFor(cur.it.c):null;
+  return `<div class="crit grp${open?' open':''}" data-act="showgrp" data-k="${esc(G.k)}" role="button" tabindex="0" aria-expanded="${open}"><div><b>${esc(G.fam.make+' '+G.fam.model)}</b><br><span>${items.length} generations${y0<9999&&y1?' · '+y0+'–'+y1:''}</span> <span class="cnt2">${all.length} for sale</span></div><span class="chev" aria-hidden="true">›</span></div>
+  ${open?`<div class="grpbody"><div class="opts gchips"><button class="opt" data-act="gsel" data-k="${esc(G.k)}" data-i="" aria-pressed="${cur?'false':'true'}">All · ${all.length}</button>${per.map(p=>`<button class="opt" data-act="gsel" data-k="${esc(G.k)}" data-i="${p.it.i}" aria-pressed="${cur&&cur.it.i===p.it.i}">${esc(label(p.it))} · ${p.L.length}</button>`).join('')}</div>
+    ${cur?`<div class="gsub"><span class="note">${esc(g?g.name:label(cur.it))}${cur.it.c.yFrom||cur.it.c.yTo?' · '+(cur.it.c.yFrom||'…')+'–'+(cur.it.c.yTo||'…'):''}${cur.it.c.manual?' · manual only':''}</span><span class="cbtns">${g?`<button class="ic" data-act="geninfo" data-g="${esc(g.id)}">About</button>`:''}<button class="ic" data-act="editcrit" data-i="${cur.it.i}">Edit</button></span></div>`:'<p class="note" style="margin:4px 0 0">Tap a generation to see just those, or to edit or remove it.</p>'}
+    <div class="feed sub">${sorted(feedL).map(l=>card(l,'following',list)).join('')||'<div class="empty" style="padding:16px">None for sale right now.</div>'}</div></div>`:''}`}
 
 /* watchlist form: AutoTrader-style make → model → generation → years / body, limited to what rumbl scans */
 let CAT=[];
@@ -497,6 +519,8 @@ document.addEventListener('click',e=>{
   else if(a==='gprev')gstep(-1);else if(a==='gnext')gstep(1);
   else if(a==='moredesc'){const d=$('#desc');if(d){d.classList.toggle('clip');t.textContent=d.classList.contains('clip')?'Show full description':'Show less'}}
   else if(a==='geninfo')openGen(t.dataset.g);
+  else if(a==='showgrp'){const k=t.dataset.k,y=window.scrollY;OPENG.has(k)?OPENG.delete(k):OPENG.add(k);render();window.scrollTo(0,y)}
+  else if(a==='gsel'){const k=t.dataset.k,y=window.scrollY;GSEL[k]=t.dataset.i===''?null:+t.dataset.i;render();window.scrollTo(0,y)}
   else if(a==='showcrit'){const i=+t.dataset.i,y=window.scrollY;OPEN.has(i)?OPEN.delete(i):OPEN.add(i);render();window.scrollTo(0,y)}
   else if(a==='addgen')addGen(t.dataset.g);
   else if(a==='reqfromq'){const w=Q.trim().split(/\s+/);S.reqPre={make:w[0]||'',model:w.slice(1).join(' ')};POS[posKey()]={y:window.scrollY,limit:S.limit};S.tab='lists';closeOv();render();
@@ -525,7 +549,7 @@ document.addEventListener('click',e=>{
   else if(a==='reset'){list.filters=Object.assign({},DEF);render();saveList(list)}
   else if(a==='star'){const l=S.listings.find(x=>x.id===t.dataset.id);if(l)updListing(l.id,{starred:!l.starred})}
   else if(a==='hide'){const id=t.dataset.id;updListing(id,{hidden:true});if(S.ov&&S.ov.id===id)closeOv();toast('Hidden',()=>updListing(id,{hidden:false}))}
-  else if(a==='delcrit'){OPEN.clear();S.editIdx=null;const prev=list.criteria||[],gone=prev[+t.dataset.i],nm=gone&&(gone.gen&&S.gens[gone.gen]?S.gens[gone.gen].name:[gone.make,gone.model].join(' '));list.criteria=prev.filter((_,i)=>i!==+t.dataset.i);render();saveList(list);toast('Removed '+(nm||'car'),()=>{list.criteria=prev;render();saveList(list)})}
+  else if(a==='delcrit'){for(const k in GSEL)GSEL[k]=null;OPEN.clear();S.editIdx=null;const prev=list.criteria||[],gone=prev[+t.dataset.i],nm=gone&&(gone.gen&&S.gens[gone.gen]?S.gens[gone.gen].name:[gone.make,gone.model].join(' '));list.criteria=prev.filter((_,i)=>i!==+t.dataset.i);render();saveList(list);toast('Removed '+(nm||'car'),()=>{list.criteria=prev;render();saveList(list)})}
   else if(a==='editcrit'){S.editIdx=+t.dataset.i;render();const f=$('#critForm');f&&f.scrollIntoView({behavior:'smooth',block:'center'})}
   else if(a==='canceledit'){S.editIdx=null;render()}
   else if(a==='cman'){t.setAttribute('aria-pressed',t.getAttribute('aria-pressed')!=='true');JUST=null;t.classList.remove('just');void t.offsetWidth;t.classList.add('just')}
@@ -572,7 +596,7 @@ render();
 S.loaded=true;SRC.state=LS.get('state',{});
 {const saved=LS.get('lists',null);if(Array.isArray(saved)&&saved.length){S.lists=saved;render()}
  else fetch('data/seed.json').then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a)){S.lists=a;saveList();render()}}).catch(()=>{})}
-const APPV='9';
+const APPV='10';
 fetch('data/meta.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(m=>{
   if(m&&m.app&&m.app!==APPV){let tried='';try{tried=sessionStorage.getItem('rumbl-v')||''}catch(_){}
     if(tried!==m.app){try{sessionStorage.setItem('rumbl-v',m.app)}catch(_){}location.replace(location.pathname+'?v='+m.app);return}}
