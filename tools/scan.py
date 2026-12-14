@@ -313,7 +313,7 @@ def photo(it):
     it["n"] = len(frames)
     return it
 import os
-os.makedirs(f"{OUT}/img", exist_ok=True); os.makedirs(f"{OUT}/gal", exist_ok=True)
+os.makedirs(f"{OUT}/img", exist_ok=True); os.makedirs(f"{OUT}/gal", exist_ok=True); os.makedirs(f"{OUT}/data", exist_ok=True)
 if os.environ.get('SKIP_PHOTOS'):
     for it in items: it['img'] = 'x'; it['n'] = min(8, len(it['imgs']))
 else:
